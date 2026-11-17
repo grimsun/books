@@ -17,6 +17,10 @@
   memory pressure, and the app explicitly clears decoded cache on memory warnings.
 - Shared image requests are coalesced and cancelled when their last reader leaves.
 - Five bundled seed covers make initial Home independent of network latency.
+- `LibraryStore` loads the library once and patches it in place after each write.
+  Saving a book or updating progress does not reload the library on any screen,
+  saving does not re-fetch book metadata, and opening a book looks up its saved
+  state by ID instead of fetching the whole library.
 
 ## Measurements
 
@@ -36,6 +40,23 @@ layout jumps and responsiveness separately from aggregate CPU usage.
 
 Release launch-to-responsive-first-frame averaged 1.58 s with clean app data.
 These are process launches under XCTest, not OS/filesystem-cache-cold launches.
+
+### LibraryStore refactor
+
+Same session, same simulator, Debug, before (`5e2ea0d`) and after the refactor.
+
+| Benchmark | Before | After |
+| --- | ---: | ---: |
+| Home scroll peak memory | 71,547 kB | 71,699 kB |
+| Home scroll CPU time | 1.275 s | 1.293 s |
+| 1,000-book Library peak memory | 82,229 kB | 80,541 kB |
+| 1,000-book Library CPU time | 1.478 s | 1.475 s |
+| Clean launch to responsive | 1.571 s | 1.600 s |
+
+Scrolling and launch are unchanged within noise. These benchmarks do not save
+books or update progress, so they do not show the removed library reloads; the
+`libraryStoreLoadsOnceAndAppliesWritesWithoutRefetching` core test verifies that
+writes never trigger another fetch.
 
 Checks include 21 core tests, a real Open Library search/detail/save, shared image
 cache/cancellation tests, a 1,000-book Library stress test, retained tab positions,
