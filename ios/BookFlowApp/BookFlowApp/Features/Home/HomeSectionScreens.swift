@@ -54,7 +54,7 @@ struct PopularGridView: View {
                         PopularThumbnail(bookID: tile.bookID)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(MockSeedData.books.first(where: { $0.id == tile.bookID })?.title ?? "Book")
+                    .accessibilityLabel(MockSeedData.booksByID[tile.bookID]?.title ?? "Book")
                 }
             }
             .padding(14)
@@ -65,27 +65,3 @@ struct PopularGridView: View {
     }
 }
 
-private struct ListBookRow: View {
-    let book: Book
-
-    var body: some View {
-        HStack(spacing: 12) {
-            RemoteCoverView(url: book.coverURL, width: 56, height: 82)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(book.title)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                Text(book.authors.map(\.name).joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Text(book.genres.map(\.name).joined(separator: " • "))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}

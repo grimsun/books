@@ -38,7 +38,7 @@ struct BookSummaryCard<Header: View, Footer: View>: View {
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
 
-                Text(book.authors.map(\.name).joined(separator: ", "))
+                Text(book.authorLine)
                     .font(.system(size: 15, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)

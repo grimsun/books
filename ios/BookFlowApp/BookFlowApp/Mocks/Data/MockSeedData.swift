@@ -2,7 +2,6 @@ import Foundation
 
 struct PopularBookTile: Identifiable, Hashable {
     let id: String
-    let assetName: String
     let bookID: String
 }
 
@@ -11,12 +10,16 @@ struct CuratedBookList: Identifiable, Hashable {
     let title: String
     let subtitle: String
     let bookIDs: [String]
+
+    var books: [Book] { bookIDs.compactMap { MockSeedData.booksByID[$0] } }
 }
 
 struct MoodRecommendationShelf: Identifiable, Hashable {
     let id: String
     let title: String
     let recommendationBookIDs: [String]
+
+    var books: [Book] { recommendationBookIDs.compactMap { MockSeedData.booksByID[$0] } }
 }
 
 struct ReadingDayStatus: Identifiable, Hashable {
@@ -150,18 +153,18 @@ enum MockSeedData {
     ]
 
     static let popularTiles: [PopularBookTile] = [
-        PopularBookTile(id: "popular_1", assetName: "Popular1", bookID: books[4].id),
-        PopularBookTile(id: "popular_2", assetName: "Popular2", bookID: books[0].id),
-        PopularBookTile(id: "popular_3", assetName: "Popular3", bookID: books[2].id),
-        PopularBookTile(id: "popular_4", assetName: "Popular4", bookID: books[3].id),
-        PopularBookTile(id: "popular_5", assetName: "Popular5", bookID: books[1].id),
-        PopularBookTile(id: "popular_6", assetName: "Popular6", bookID: books[0].id),
-        PopularBookTile(id: "popular_7", assetName: "Popular7", bookID: books[3].id),
-        PopularBookTile(id: "popular_8", assetName: "Popular8", bookID: books[2].id),
-        PopularBookTile(id: "popular_9", assetName: "Popular9", bookID: books[4].id),
-        PopularBookTile(id: "popular_10", assetName: "Popular2", bookID: books[0].id),
-        PopularBookTile(id: "popular_11", assetName: "Popular4", bookID: books[3].id),
-        PopularBookTile(id: "popular_12", assetName: "Popular7", bookID: books[3].id)
+        PopularBookTile(id: "popular_1", bookID: books[4].id),
+        PopularBookTile(id: "popular_2", bookID: books[0].id),
+        PopularBookTile(id: "popular_3", bookID: books[2].id),
+        PopularBookTile(id: "popular_4", bookID: books[3].id),
+        PopularBookTile(id: "popular_5", bookID: books[1].id),
+        PopularBookTile(id: "popular_6", bookID: books[0].id),
+        PopularBookTile(id: "popular_7", bookID: books[3].id),
+        PopularBookTile(id: "popular_8", bookID: books[2].id),
+        PopularBookTile(id: "popular_9", bookID: books[4].id),
+        PopularBookTile(id: "popular_10", bookID: books[0].id),
+        PopularBookTile(id: "popular_11", bookID: books[3].id),
+        PopularBookTile(id: "popular_12", bookID: books[3].id)
     ]
 
     static let curatedLists: [CuratedBookList] = [

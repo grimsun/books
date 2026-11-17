@@ -287,10 +287,3 @@ nonisolated private struct OpenLibraryKeyReference: Decodable, Sendable {
 nonisolated private struct OpenLibraryAuthorResponse: Decodable, Sendable {
     let name: String
 }
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        guard indices.contains(index) else { return nil }
-        return self[index]
-    }
-}

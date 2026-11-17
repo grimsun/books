@@ -7,16 +7,6 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date()
 
-    private let pageBackground = LinearGradient(
-        colors: [
-            Color(red: 0.99, green: 0.97, blue: 0.94),
-            Color(red: 0.94, green: 0.96, blue: 0.92),
-            Color(red: 0.95, green: 0.95, blue: 0.90)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-
     var body: some View {
         ZStack(alignment: .top) {
             ScrollView {
@@ -43,9 +33,9 @@ struct HomeView: View {
             }
             .accessibilityIdentifier("home-scroll")
         }
-        .background(pageBackground.ignoresSafeArea())
+        .bookflowPageBackground()
         .overlay(alignment: .top) {
-            TopBezelFade(background: pageBackground)
+            TopBezelFade()
                 .allowsHitTesting(false)
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -64,7 +54,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Bookflow")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color(red: 0.22, green: 0.45, blue: 0.29))
+                    .foregroundStyle(Color.bookflowGreen)
                 Text("\(now.formatted(.dateTime.weekday(.wide))) reading")
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
             }
@@ -77,7 +67,7 @@ struct HomeView: View {
                     .frame(width: 42, height: 42)
 
                 Image(systemName: "books.vertical.fill")
-                    .foregroundStyle(Color(red: 0.22, green: 0.45, blue: 0.29))
+                    .foregroundStyle(Color.bookflowGreen)
             }
             .overlay(
                 Circle()
@@ -88,19 +78,13 @@ struct HomeView: View {
 }
 
 private struct TopBezelFade: View {
-    let background: LinearGradient
-
     var body: some View {
         VStack(spacing: 0) {
-            background
+            LinearGradient.bookflowPage
                 .frame(height: 18)
 
             LinearGradient(
-                colors: [
-                    Color(red: 0.99, green: 0.97, blue: 0.94),
-                    Color(red: 0.99, green: 0.97, blue: 0.94).opacity(0.94),
-                    Color(red: 0.99, green: 0.97, blue: 0.94).opacity(0.0)
-                ],
+                colors: [.bookflowCream, .bookflowCream.opacity(0.94), .bookflowCream.opacity(0)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -128,7 +112,7 @@ private struct WeeklyRhythmStrip: View {
                         if day.isCompleted {
                             Image(systemName: "checkmark")
                                 .font(.caption.weight(.bold))
-                                .foregroundStyle(day.isToday ? Color.white : Color(red: 0.22, green: 0.45, blue: 0.29))
+                                .foregroundStyle(day.isToday ? Color.white : Color.bookflowGreen)
                         } else {
                             Text(day.label)
                                 .font(.caption.weight(.semibold))
@@ -170,7 +154,7 @@ private struct WeeklyRhythmStrip: View {
 
     private func circleFill(for day: ReadingDayStatus) -> Color {
         if day.isToday {
-            return Color(red: 0.22, green: 0.45, blue: 0.29)
+            return Color.bookflowGreen
         }
         if day.isCompleted {
             return Color(red: 0.87, green: 0.93, blue: 0.85)
@@ -227,21 +211,11 @@ private struct MoodSection: View {
 
     private var selectedMoodID: String { environment.homeFeed.selectedMoodID }
 
-    init(environment: AppEnvironment, shelves: [MoodRecommendationShelf]) {
-        self.environment = environment
-        self.shelves = shelves
-    }
-
     private var selectedShelf: MoodRecommendationShelf? {
         shelves.first(where: { $0.id == selectedMoodID }) ?? shelves.first
     }
 
-    private var selectedBooks: [Book] {
-        guard let selectedShelf else { return [] }
-        return selectedShelf.recommendationBookIDs.compactMap { id in
-            MockSeedData.books.first(where: { $0.id == id })
-        }
-    }
+    private var selectedBooks: [Book] { selectedShelf?.books ?? [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -262,27 +236,10 @@ private struct MoodSection: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(shelves) { shelf in
-                        Button(shelf.title) {
+                        SelectableChip(title: shelf.title, isSelected: selectedMoodID == shelf.id) {
                             environment.homeFeed.selectedMoodID = shelf.id
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(selectedMoodID == shelf.id ? Color.white : Color.primary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(
-                            Capsule()
-                                .fill(
-                                    selectedMoodID == shelf.id
-                                    ? Color(red: 0.22, green: 0.45, blue: 0.29)
-                                    : Color.white.opacity(0.72)
-                                )
-                        )
-                        .overlay(
-                            Capsule()
-                                .stroke(Color.white.opacity(0.65), lineWidth: 1)
-                        )
                         .accessibilityIdentifier("home-mood-\(shelf.id)")
-                        .accessibilityValue(selectedMoodID == shelf.id ? "Selected" : "Not selected")
                     }
                 }
                 .padding(.horizontal, 1)
@@ -368,7 +325,7 @@ private struct CurrentlyReadingSection: View {
                         LibraryView(environment: environment, initialShelf: .reading)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color(red: 0.22, green: 0.45, blue: 0.29))
+                    .foregroundStyle(Color.bookflowGreen)
                 }
             }
 
@@ -443,7 +400,7 @@ private struct PopularSection: View {
                         PopularThumbnail(bookID: tile.bookID)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(MockSeedData.books.first(where: { $0.id == tile.bookID })?.title ?? "Book")
+                    .accessibilityLabel(MockSeedData.booksByID[tile.bookID]?.title ?? "Book")
                 }
             }
         }
@@ -487,7 +444,7 @@ private struct HomeSectionHeader<Destination: View>: View {
                 destination()
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color(red: 0.22, green: 0.45, blue: 0.29))
+            .foregroundStyle(Color.bookflowGreen)
         }
     }
 }
@@ -514,15 +471,9 @@ private struct HomeSectionTitle: View {
 private struct CuratedListCard: View {
     let list: CuratedBookList
 
-    private var books: [Book] {
-        list.bookIDs.compactMap { id in
-            MockSeedData.books.first(where: { $0.id == id })
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CuratedListMosaic(books: books)
+            CuratedListMosaic(books: list.books)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(list.title)
@@ -608,7 +559,7 @@ private struct FeaturedReadingCard: View {
                     .foregroundStyle(Color.white)
                     .lineLimit(2)
 
-                Text(item.book.authors.map(\.name).joined(separator: ", "))
+                Text(item.book.authorLine)
                     .font(.subheadline)
                     .foregroundStyle(Color.white.opacity(0.78))
                     .lineLimit(1)
@@ -617,13 +568,13 @@ private struct FeaturedReadingCard: View {
 
                 if let progress = item.progress {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(progressLabel(progress))
+                        Text(progress.label)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.white.opacity(0.92))
 
-                        if let fraction = progressFraction(progress) {
+                        if let fraction = progress.fraction(pageCount: item.book.pageCount) {
                             ProgressView(value: fraction)
-                                .tint(Color(red: 0.84, green: 0.91, blue: 0.82))
+                                .tint(Color.bookflowSage)
                         }
                     }
                 }
@@ -654,25 +605,6 @@ private struct FeaturedReadingCard: View {
                 .stroke(Color.white.opacity(0.16), lineWidth: 1)
         )
     }
-
-    private func progressLabel(_ progress: ReadingProgress) -> String {
-        switch progress.progressUnit {
-        case .page:
-            return "Page \(progress.progressValue)"
-        case .percent:
-            return "\(progress.progressValue)% complete"
-        }
-    }
-
-    private func progressFraction(_ progress: ReadingProgress) -> Double? {
-        switch progress.progressUnit {
-        case .page:
-            guard let pageCount = item.book.pageCount, pageCount > 0 else { return nil }
-            return min(max(Double(progress.progressValue) / Double(pageCount), 0), 1)
-        case .percent:
-            return min(max(Double(progress.progressValue) / 100, 0), 1)
-        }
-    }
 }
 
 private struct RecommendationCard: View {
@@ -686,7 +618,7 @@ private struct RecommendationCard: View {
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .lineLimit(2)
-                Text(item.book.authors.map(\.name).joined(separator: ", "))
+                Text(item.book.authorLine)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -714,7 +646,7 @@ private struct MoodBookCard: View {
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .lineLimit(2)
-                Text(book.authors.map(\.name).joined(separator: ", "))
+                Text(book.authorLine)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -722,53 +654,6 @@ private struct MoodBookCard: View {
             }
         }
         .frame(width: 140, alignment: .leading)
-    }
-}
-
-private struct LibraryCard: View {
-    let item: LibraryItem
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ZStack(alignment: .bottomLeading) {
-                RemoteCoverView(url: item.book.coverURL, width: 136, height: 194)
-
-                if let progress = item.progress {
-                    Text(progressLabel(progress))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.72), in: Capsule())
-                        .padding(10)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 7) {
-                Text(item.book.title)
-                    .font(.headline)
-                    .lineLimit(2)
-                Text(item.book.authors.map(\.name).joined(separator: ", "))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                CardTagRow(tag: libraryTag)
-            }
-        }
-        .frame(width: 140, alignment: .leading)
-    }
-
-    private func progressLabel(_ progress: ReadingProgress) -> String {
-        switch progress.progressUnit {
-        case .page:
-            return "Page \(progress.progressValue)"
-        case .percent:
-            return "\(progress.progressValue)%"
-        }
-    }
-
-    private var libraryTag: String {
-        item.book.genres.first?.name ?? item.shelf.title
     }
 }
 
@@ -819,12 +704,5 @@ private extension RecommendationItem {
         }
 
         return nil
-    }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        guard indices.contains(index) else { return nil }
-        return self[index]
     }
 }

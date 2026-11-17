@@ -14,7 +14,7 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.light)
-        .tint(Color(red: 0.22, green: 0.45, blue: 0.29))
+        .tint(Color.bookflowGreen)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             CoverImagePipeline.shared.discardDecodedImages()
         }

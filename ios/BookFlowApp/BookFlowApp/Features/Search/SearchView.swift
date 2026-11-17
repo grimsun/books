@@ -7,16 +7,6 @@ struct SearchView: View {
     @State private var search = BookSearchModel()
     @State private var retryCount = 0
 
-    private let pageBackground = LinearGradient(
-        colors: [
-            Color(red: 0.99, green: 0.97, blue: 0.94),
-            Color(red: 0.94, green: 0.96, blue: 0.92),
-            Color(red: 0.95, green: 0.95, blue: 0.90)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-
     var body: some View {
         List {
             Group {
@@ -65,7 +55,7 @@ struct SearchView: View {
         .contentMargins(.horizontal, 0, for: .scrollContent)
         .contentMargins(.top, 12, for: .scrollContent)
         .contentMargins(.bottom, 14, for: .scrollContent)
-        .background(pageBackground.ignoresSafeArea())
+        .bookflowPageBackground()
         .overlay(alignment: .topTrailing) {
             if search.isLoading && !search.results.isEmpty {
                 ProgressView()

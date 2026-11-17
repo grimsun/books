@@ -41,6 +41,8 @@ nonisolated struct Book: Identifiable, Codable, Hashable, Sendable {
     let publicationYear: Int?
     let isbn10: String?
     let isbn13: String?
+
+    var authorLine: String { authors.map(\.name).joined(separator: ", ") }
 }
 
 nonisolated enum Shelf: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -120,4 +122,10 @@ nonisolated struct RecommendationItem: Identifiable, Codable, Equatable, Sendabl
     let book: Book
     let reason: String
     let score: Double
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
 }

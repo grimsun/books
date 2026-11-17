@@ -34,7 +34,7 @@ struct BookDetailView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(book.title)
                                 .font(.title2.bold())
-                            Text(book.authors.map(\.name).joined(separator: ", "))
+                            Text(book.authorLine)
                                 .foregroundStyle(.secondary)
                             Text(book.genres.map(\.name).joined(separator: " • "))
                                 .font(.footnote)

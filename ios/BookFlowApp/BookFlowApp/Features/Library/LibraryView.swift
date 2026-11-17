@@ -9,16 +9,6 @@ struct LibraryView: View {
     @State private var errorMessage: String?
     @State private var loadedRevision: Int?
 
-    private let pageBackground = LinearGradient(
-        colors: [
-            Color(red: 0.99, green: 0.97, blue: 0.94),
-            Color(red: 0.94, green: 0.96, blue: 0.92),
-            Color(red: 0.95, green: 0.95, blue: 0.90)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-
     init(environment: AppEnvironment, initialShelf: Shelf? = nil) {
         self.environment = environment
         _selectedShelf = State(initialValue: initialShelf)
@@ -33,14 +23,16 @@ struct LibraryView: View {
         List {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    shelfChip(title: "All books", isSelected: selectedShelf == nil) {
+                    SelectableChip(title: "All books", isSelected: selectedShelf == nil) {
                         selectedShelf = nil
                     }
+                    .accessibilityIdentifier("library-shelf-all")
 
                     ForEach(Shelf.allCases) { shelf in
-                        shelfChip(title: shelf.title, isSelected: selectedShelf == shelf) {
+                        SelectableChip(title: shelf.title, isSelected: selectedShelf == shelf) {
                             selectedShelf = shelf
                         }
+                        .accessibilityIdentifier("library-shelf-\(shelf.rawValue)")
                     }
                 }
                 .padding(.horizontal, 1)
@@ -94,7 +86,7 @@ struct LibraryView: View {
         .contentMargins(.horizontal, 0, for: .scrollContent)
         .contentMargins(.top, 12, for: .scrollContent)
         .contentMargins(.bottom, 14, for: .scrollContent)
-        .background(pageBackground.ignoresSafeArea())
+        .bookflowPageBackground()
         .accessibilityIdentifier("library-scroll")
         .accessibilityValue(selectedShelf?.rawValue ?? "all")
         .navigationTitle("Library")
@@ -121,28 +113,6 @@ struct LibraryView: View {
         }
     }
 
-    private func shelfChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .accessibilityIdentifier("library-shelf-\(title == "All books" ? "all" : Shelf.allCases.first(where: { $0.title == title })?.rawValue ?? title)")
-            .accessibilityValue(isSelected ? "Selected" : "Not selected")
-            .buttonStyle(.plain)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(
-                Capsule()
-                    .fill(
-                        isSelected
-                        ? Color(red: 0.22, green: 0.45, blue: 0.29)
-                        : Color.white.opacity(0.72)
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .stroke(Color.white.opacity(0.65), lineWidth: 1)
-            )
-    }
 }
 
 private struct LibraryItemCard: View {
@@ -153,10 +123,10 @@ private struct LibraryItemCard: View {
             HStack {
                 Text(item.shelf.title)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color(red: 0.22, green: 0.45, blue: 0.29))
+                    .foregroundStyle(Color.bookflowGreen)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(Color(red: 0.84, green: 0.91, blue: 0.82).opacity(0.9))
+                    .background(Color.bookflowSage.opacity(0.9))
                     .clipShape(Capsule())
 
                 Spacer(minLength: 0)
@@ -170,7 +140,7 @@ private struct LibraryItemCard: View {
 
                     if let fraction = progress.fraction(pageCount: item.book.pageCount) {
                         ProgressView(value: fraction)
-                            .tint(Color(red: 0.22, green: 0.45, blue: 0.29))
+                            .tint(Color.bookflowGreen)
                     }
                 }
             }
