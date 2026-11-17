@@ -14,11 +14,9 @@ enum LibraryError: LocalizedError {
 
 @MainActor
 final class LocalLibraryRepository: LibraryRepository {
-    private let booksRepository: any BooksRepository
     private let storage: LibraryStorageWorker
 
-    init(booksRepository: any BooksRepository, storageURL: URL? = nil, seedItems: [LibraryItem] = []) {
-        self.booksRepository = booksRepository
+    init(storageURL: URL? = nil, seedItems: [LibraryItem] = []) {
         storage = LibraryStorageWorker(storageURL: storageURL, seedItems: seedItems)
     }
 
@@ -26,18 +24,11 @@ final class LocalLibraryRepository: LibraryRepository {
         try await storage.fetch(shelf: shelf)
     }
 
-    func upsertLibraryItem(bookID: String, shelf: Shelf, owned: Bool) async throws {
-        // Resolve remotely outside the storage actor, then merge with its latest state.
-        let book: Book
-        if let saved = try await storage.book(id: bookID) {
-            book = saved
-        } else {
-            book = try await booksRepository.fetchBook(id: bookID)
-        }
+    func upsertLibraryItem(book: Book, shelf: Shelf, owned: Bool) async throws -> LibraryItem {
         try await storage.upsert(book: book, shelf: shelf, owned: owned)
     }
 
-    func updateProgress(bookID: String, progress: ReadingProgress) async throws {
+    func updateProgress(bookID: String, progress: ReadingProgress) async throws -> LibraryItem {
         try await storage.updateProgress(bookID: bookID, progress: progress)
     }
 
@@ -76,22 +67,23 @@ private actor LibraryStorageWorker {
         return items.filter { $0.shelf == shelf }
     }
 
-    func book(id: String) throws -> Book? {
-        try load().first(where: { $0.book.id == id })?.book
-    }
-
-    func upsert(book: Book, shelf: Shelf, owned: Bool) throws {
+    func upsert(book: Book, shelf: Shelf, owned: Bool) throws -> LibraryItem {
         var updated = try load()
+        let item: LibraryItem
         if let index = updated.firstIndex(where: { $0.book.id == book.id }) {
+            // Keep the saved copy of the book so progress stays tied to the same page count.
             updated[index].shelf = shelf
             updated[index].owned = owned
+            item = updated[index]
         } else {
-            updated.insert(LibraryItem(book: book, shelf: shelf, owned: owned), at: 0)
+            item = LibraryItem(book: book, shelf: shelf, owned: owned)
+            updated.insert(item, at: 0)
         }
         try save(updated)
+        return item
     }
 
-    func updateProgress(bookID: String, progress: ReadingProgress) throws {
+    func updateProgress(bookID: String, progress: ReadingProgress) throws -> LibraryItem {
         var updated = try load()
         guard let index = updated.firstIndex(where: { $0.book.id == bookID }) else {
             throw LibraryError.bookNotSaved
@@ -102,6 +94,7 @@ private actor LibraryStorageWorker {
         }
         updated[index].progress = progress
         try save(updated)
+        return updated[index]
     }
 
     func remove(bookID: String) throws {

@@ -10,29 +10,29 @@ struct BookflowCoreTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("library.json")
         let books = TestBooksRepository()
-        let library = LocalLibraryRepository(booksRepository: books, storageURL: file)
-        try await library.upsertLibraryItem(bookID: books.book.id, shelf: .reading, owned: true)
+        let library = LocalLibraryRepository(storageURL: file)
+        try await library.upsertLibraryItem(book: books.book, shelf: .reading, owned: true)
         try await library.updateProgress(bookID: books.book.id, progress: ReadingProgress(progressUnit: .page, progressValue: 42))
-        try await library.upsertLibraryItem(bookID: books.book.id, shelf: .paused, owned: true)
+        try await library.upsertLibraryItem(book: books.book, shelf: .paused, owned: true)
 
-        let restored = LocalLibraryRepository(booksRepository: books, storageURL: file)
+        let restored = LocalLibraryRepository(storageURL: file)
         let saved = try #require(try await restored.fetchLibrary(shelf: .paused).first)
         #expect(saved.book == books.book)
         #expect(saved.progress?.progressValue == 42)
         #expect(saved.owned)
         #expect(try await restored.fetchLibrary(shelf: .reading).isEmpty)
         try await restored.removeLibraryItem(bookID: books.book.id)
-        let empty = LocalLibraryRepository(booksRepository: books, storageURL: file, seedItems: MockSeedData.libraryItems)
+        let empty = LocalLibraryRepository(storageURL: file, seedItems: MockSeedData.libraryItems)
         #expect(try await empty.fetchLibrary(shelf: nil).isEmpty)
     }
 
     @Test func rejectsInvalidProgressAndUnsavedBooks() async throws {
         let books = TestBooksRepository()
-        let library = LocalLibraryRepository(booksRepository: books)
+        let library = LocalLibraryRepository()
         await #expect(throws: LibraryError.self) {
             try await library.updateProgress(bookID: books.book.id, progress: ReadingProgress(progressUnit: .page, progressValue: 2))
         }
-        try await library.upsertLibraryItem(bookID: books.book.id, shelf: .reading, owned: false)
+        try await library.upsertLibraryItem(book: books.book, shelf: .reading, owned: false)
         for progress in [ReadingProgress(progressUnit: .page, progressValue: -1),
                          ReadingProgress(progressUnit: .page, progressValue: 301),
                          ReadingProgress(progressUnit: .percent, progressValue: 101)] {
@@ -49,10 +49,10 @@ struct BookflowCoreTests {
         let original = Data("invalid library data".utf8)
         try original.write(to: file)
         let books = TestBooksRepository()
-        let library = LocalLibraryRepository(booksRepository: books, storageURL: file, seedItems: MockSeedData.libraryItems)
+        let library = LocalLibraryRepository(storageURL: file, seedItems: MockSeedData.libraryItems)
         await #expect(throws: DecodingError.self) { _ = try await library.fetchLibrary(shelf: nil) }
         await #expect(throws: DecodingError.self) {
-            try await library.upsertLibraryItem(bookID: books.book.id, shelf: .reading, owned: false)
+            try await library.upsertLibraryItem(book: books.book, shelf: .reading, owned: false)
         }
         #expect(try Data(contentsOf: file) == original)
     }
@@ -67,17 +67,16 @@ struct BookflowCoreTests {
     @Test func concurrentLibraryEditsPreserveBothUpdatesOnDisk() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
         defer { try? FileManager.default.removeItem(at: file) }
-        let library = LocalLibraryRepository(booksRepository: MockBooksRepository(), storageURL: file,
-                                             seedItems: MockSeedData.libraryItems)
+        let library = LocalLibraryRepository(storageURL: file, seedItems: MockSeedData.libraryItems)
         let first = MockSeedData.libraryItems[0].book.id
-        let second = MockSeedData.libraryItems[1].book.id
-        async let progress: Void = library.updateProgress(bookID: first, progress: ReadingProgress(progressUnit: .page, progressValue: 20))
-        async let shelf: Void = library.upsertLibraryItem(bookID: second, shelf: .paused, owned: true)
+        let second = MockSeedData.libraryItems[1].book
+        async let progress = library.updateProgress(bookID: first, progress: ReadingProgress(progressUnit: .page, progressValue: 20))
+        async let shelf = library.upsertLibraryItem(book: second, shelf: .paused, owned: true)
         _ = try await (progress, shelf)
-        let restored = LocalLibraryRepository(booksRepository: MockBooksRepository(), storageURL: file)
+        let restored = LocalLibraryRepository(storageURL: file)
         let saved = try await restored.fetchLibrary(shelf: nil)
         #expect(saved.first(where: { $0.id == first })?.progress?.progressValue == 20)
-        #expect(saved.first(where: { $0.id == second })?.shelf == .paused)
+        #expect(saved.first(where: { $0.id == second.id })?.shelf == .paused)
     }
 
     @Test func searchKeepsExistingResultsDuringDebounceAndCancellation() async {
@@ -93,24 +92,49 @@ struct BookflowCoreTests {
         #expect(model.errorMessage == nil)
     }
 
-    @Test func homeFeedRetainsSelectionsAndDoesNotReloadAnUnchangedLibrary() async {
-        let library = CountingLibraryRepository()
-        let environment = AppEnvironment(authRepository: MockAuthRepository(), booksRepository: MockBooksRepository(),
-                                         libraryRepository: library, recommendationsRepository: MockRecommendationsRepository(),
-                                         profileRepository: MockProfileRepository(), goalsRepository: MockGoalsRepository())
-        let feed = environment.homeFeed
-        #expect(!feed.currentlyReading.isEmpty)
-        #expect(!feed.recommendations.isEmpty)
-        feed.selectedMoodID = "mood_short"
-        feed.selectedReadingBookID = "book_kafka"
-        await feed.refresh(environment: environment)
-        await feed.refresh(environment: environment)
-        #expect(library.fetchCount == 1)
-        environment.libraryRevision += 1
-        await feed.refresh(environment: environment)
-        #expect(library.fetchCount == 2)
-        #expect(feed.selectedMoodID == "mood_short")
-        #expect(feed.selectedReadingBookID == "book_kafka")
+    @Test func libraryStoreLoadsOnceAndAppliesWritesWithoutRefetching() async throws {
+        let repository = CountingLibraryRepository()
+        let store = LibraryStore(repository: repository)
+        async let first: Void = store.load()
+        async let second: Void = store.load()
+        _ = await (first, second)
+        await store.load()
+        #expect(repository.fetchCount == 1)
+        #expect(store.items(on: .reading).map(\.id) == ["book_left_hand", "book_kafka"])
+
+        let earthsea = try #require(MockSeedData.booksByID["book_earthsea"])
+        try await store.save(earthsea, shelf: .reading, owned: true)
+        try await store.updateProgress(bookID: "book_kafka", progress: ReadingProgress(progressUnit: .percent, progressValue: 50))
+        try await store.save(try #require(MockSeedData.booksByID["book_life_of_pi"]), shelf: .finished, owned: false)
+        try await store.remove(bookID: "book_left_hand")
+        #expect(repository.fetchCount == 1)
+        #expect(store.items(on: .reading).map(\.id) == ["book_kafka", "book_earthsea"])
+        #expect(store.item(id: "book_kafka")?.progress?.progressValue == 50)
+        #expect(store.items(on: .finished).first?.id == "book_life_of_pi")
+        #expect(store.item(id: "book_left_hand") == nil)
+        #expect(store.items(on: nil).count == 4)
+    }
+
+    @Test func libraryStoreReportsLoadErrorsAndRetries() async {
+        let repository = CountingLibraryRepository()
+        repository.shouldFail = true
+        let store = LibraryStore(repository: repository)
+        await store.load()
+        #expect(store.loadError != nil)
+        #expect(!store.isLoading)
+        repository.shouldFail = false
+        await store.load()
+        #expect(store.loadError == nil)
+        #expect(store.hasLoaded)
+        #expect(store.items.count == MockSeedData.libraryItems.count)
+    }
+
+    @Test func homeFeedShowsSeedShelfUntilTheLibraryLoads() async {
+        let library = LibraryStore(repository: CountingLibraryRepository(items: []))
+        let feed = HomeFeedStore()
+        #expect(!feed.currentlyReading(in: library).isEmpty)
+        await library.load()
+        #expect(feed.currentlyReading(in: library).isEmpty)
     }
 
     @Test func sessionSettingsAndReadingDatesPersistAndUseActualWeek() throws {
@@ -235,8 +259,8 @@ struct BookflowCoreTests {
         let detail = try await books.fetchBook(id: result.id)
         #expect(!detail.title.isEmpty)
         #expect(!detail.authors.isEmpty)
-        let library = LocalLibraryRepository(booksRepository: books)
-        try await library.upsertLibraryItem(bookID: detail.id, shelf: .wantToRead, owned: false)
+        let library = LocalLibraryRepository()
+        try await library.upsertLibraryItem(book: detail, shelf: .wantToRead, owned: false)
         #expect(try await library.fetchLibrary(shelf: .wantToRead).first?.book.id == detail.id)
     }
 
@@ -259,13 +283,38 @@ struct BookflowCoreTests {
 @MainActor
 private final class CountingLibraryRepository: LibraryRepository {
     var fetchCount = 0
+    var shouldFail = false
+    private var items: [LibraryItem]
+
+    init(items: [LibraryItem] = MockSeedData.libraryItems) {
+        self.items = items
+    }
+
     func fetchLibrary(shelf: Shelf?) async throws -> [LibraryItem] {
         fetchCount += 1
-        return MockSeedData.libraryItems.filter { shelf == nil || $0.shelf == shelf }
+        if shouldFail { throw URLError(.cannotOpenFile) }
+        return items.filter { shelf == nil || $0.shelf == shelf }
     }
-    func upsertLibraryItem(bookID: String, shelf: Shelf, owned: Bool) async throws {}
-    func updateProgress(bookID: String, progress: ReadingProgress) async throws {}
-    func removeLibraryItem(bookID: String) async throws {}
+
+    func upsertLibraryItem(book: Book, shelf: Shelf, owned: Bool) async throws -> LibraryItem {
+        if let index = items.firstIndex(where: { $0.id == book.id }) {
+            items[index].shelf = shelf
+            return items[index]
+        }
+        let item = LibraryItem(book: book, shelf: shelf, owned: owned)
+        items.insert(item, at: 0)
+        return item
+    }
+
+    func updateProgress(bookID: String, progress: ReadingProgress) async throws -> LibraryItem {
+        let index = try #require(items.firstIndex(where: { $0.id == bookID }))
+        items[index].progress = progress
+        return items[index]
+    }
+
+    func removeLibraryItem(bookID: String) async throws {
+        items.removeAll { $0.id == bookID }
+    }
 }
 
 @MainActor

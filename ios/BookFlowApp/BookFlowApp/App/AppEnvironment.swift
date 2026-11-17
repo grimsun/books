@@ -60,12 +60,11 @@ final class SessionStore {
 final class AppEnvironment {
     let authRepository: any AuthRepository
     let booksRepository: any BooksRepository
-    let libraryRepository: any LibraryRepository
+    let library: LibraryStore
     let recommendationsRepository: any RecommendationsRepository
     let profileRepository: any ProfileRepository
     let goalsRepository: any GoalsRepository
     let session: SessionStore
-    var libraryRevision = 0
     let homeFeed = HomeFeedStore()
 
     init(
@@ -79,7 +78,7 @@ final class AppEnvironment {
     ) {
         self.authRepository = authRepository
         self.booksRepository = booksRepository
-        self.libraryRepository = libraryRepository
+        library = LibraryStore(repository: libraryRepository)
         self.recommendationsRepository = recommendationsRepository
         self.profileRepository = profileRepository
         self.goalsRepository = goalsRepository
@@ -104,7 +103,7 @@ final class AppEnvironment {
         return AppEnvironment(
             authRepository: MockAuthRepository(),
             booksRepository: books,
-            libraryRepository: LocalLibraryRepository(booksRepository: books, storageURL: storageURL, seedItems: MockSeedData.libraryItems),
+            libraryRepository: LocalLibraryRepository(storageURL: storageURL, seedItems: MockSeedData.libraryItems),
             recommendationsRepository: MockRecommendationsRepository(),
             profileRepository: LocalProfileRepository(defaults: .standard),
             goalsRepository: MockGoalsRepository(),
@@ -138,7 +137,7 @@ final class AppEnvironment {
             return AppEnvironment(
                 authRepository: MockAuthRepository(),
                 booksRepository: books,
-                libraryRepository: LocalLibraryRepository(booksRepository: books, storageURL: storageURL, seedItems: seedItems),
+                libraryRepository: LocalLibraryRepository(storageURL: storageURL, seedItems: seedItems),
                 recommendationsRepository: MockRecommendationsRepository(),
                 profileRepository: LocalProfileRepository(defaults: defaults),
                 goalsRepository: MockGoalsRepository(),

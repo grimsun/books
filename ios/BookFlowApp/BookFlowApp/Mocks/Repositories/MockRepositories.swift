@@ -49,27 +49,23 @@ final class MockLibraryRepository: LibraryRepository {
         return items.filter { $0.shelf == shelf }
     }
 
-    func upsertLibraryItem(bookID: String, shelf: Shelf, owned: Bool) async throws {
-        guard let book = MockSeedData.books.first(where: { $0.id == bookID }) else {
-            throw MockRepositoryError.bookNotFound
-        }
-
-        if let index = items.firstIndex(where: { $0.book.id == bookID }) {
+    func upsertLibraryItem(book: Book, shelf: Shelf, owned: Bool) async throws -> LibraryItem {
+        if let index = items.firstIndex(where: { $0.book.id == book.id }) {
             items[index].shelf = shelf
             items[index].owned = owned
-        } else {
-            items.insert(
-                LibraryItem(book: book, shelf: shelf, owned: owned, personalRating: nil, privateNote: nil, progress: nil),
-                at: 0
-            )
+            return items[index]
         }
+        let item = LibraryItem(book: book, shelf: shelf, owned: owned)
+        items.insert(item, at: 0)
+        return item
     }
 
-    func updateProgress(bookID: String, progress: ReadingProgress) async throws {
+    func updateProgress(bookID: String, progress: ReadingProgress) async throws -> LibraryItem {
         guard let index = items.firstIndex(where: { $0.book.id == bookID }) else {
             throw MockRepositoryError.bookNotFound
         }
         items[index].progress = progress
+        return items[index]
     }
 
     func removeLibraryItem(bookID: String) async throws {

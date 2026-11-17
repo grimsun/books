@@ -9,11 +9,10 @@ struct BookDetailView: View {
     @State private var selectedShelf: Shelf = .wantToRead
     @State private var progressValue = ""
     @State private var progressUnit: ProgressUnit = .page
-    @State private var isLoading = true
     @State private var isSaving = false
-    @State private var isSaved = false
     @State private var owned = false
-    @State private var errorMessage: String?
+    @State private var loadError: String?
+    @State private var saveError: String?
     @State private var statusMessage: String?
     @State private var retryCount = 0
 
@@ -23,6 +22,8 @@ struct BookDetailView: View {
         self.recommendationReason = recommendationReason
         _book = State(initialValue: initialBook ?? MockSeedData.booksByID[bookID])
     }
+
+    private var isSaved: Bool { environment.library.item(id: bookID) != nil }
 
     var body: some View {
         ScrollView {
@@ -111,14 +112,14 @@ struct BookDetailView: View {
                     }
                 }
                 .padding(14)
-            } else if isLoading {
+            } else if loadError == nil {
                 ProgressView("Loading book...")
                     .padding(.top, 56)
             } else {
                 ContentUnavailableView {
                     Label("Couldn't Load Book", systemImage: "book.closed")
                 } description: {
-                    Text(errorMessage ?? "Please try again.")
+                    Text(loadError ?? "Please try again.")
                 } actions: {
                     Button("Try Again") { retryCount += 1 }
                 }
@@ -126,36 +127,34 @@ struct BookDetailView: View {
         }
         .navigationTitle("Book")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(bookID)-\(retryCount)") { await loadBook() }
+        .task(id: retryCount) { await loadBook() }
         .alert("Couldn't Save", isPresented: Binding(
-            get: { book != nil && errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
+            get: { saveError != nil },
+            set: { if !$0 { saveError = nil } }
         )) {
-            Button("OK", role: .cancel) { errorMessage = nil }
+            Button("OK", role: .cancel) { saveError = nil }
         } message: {
-            Text(errorMessage ?? "Please try again.")
+            Text(saveError ?? "Please try again.")
         }
     }
 
     @MainActor
     private func loadBook() async {
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+        loadError = nil
+        await environment.library.load()
+        if let saved = environment.library.item(id: bookID) {
+            book = saved.book
+            selectedShelf = saved.shelf
+            owned = saved.owned
+            progressUnit = saved.progress?.progressUnit ?? .page
+            progressValue = saved.progress.map { String($0.progressValue) } ?? ""
+            return
+        }
         do {
-            let items = try await environment.libraryRepository.fetchLibrary(shelf: nil)
-            if let existing = items.first(where: { $0.book.id == bookID }) {
-                book = existing.book
-                selectedShelf = existing.shelf
-                owned = existing.owned
-                isSaved = true
-                progressUnit = existing.progress?.progressUnit ?? .page
-                progressValue = existing.progress.map { String($0.progressValue) } ?? ""
-            } else {
-                book = try await environment.booksRepository.fetchBook(id: bookID)
-            }
+            book = try await environment.booksRepository.fetchBook(id: bookID)
         } catch {
-            if !Task.isCancelled { errorMessage = error.localizedDescription }
+            // A failed metadata refresh keeps the book that opened this screen.
+            if !Task.isCancelled, book == nil { loadError = error.localizedDescription }
         }
     }
 
@@ -165,12 +164,10 @@ struct BookDetailView: View {
         statusMessage = nil
         defer { isSaving = false }
         do {
-            try await environment.libraryRepository.upsertLibraryItem(bookID: book.id, shelf: selectedShelf, owned: owned)
-            isSaved = true
-            environment.libraryRevision += 1
+            try await environment.library.save(book, shelf: selectedShelf, owned: owned)
             statusMessage = "Saved to \(selectedShelf.title)"
         } catch {
-            errorMessage = error.localizedDescription
+            saveError = error.localizedDescription
         }
     }
 
@@ -182,11 +179,10 @@ struct BookDetailView: View {
         defer { isSaving = false }
         do {
             let progress = ReadingProgress(progressUnit: progressUnit, progressValue: value)
-            try await environment.libraryRepository.updateProgress(bookID: book.id, progress: progress)
-            environment.libraryRevision += 1
+            try await environment.library.updateProgress(bookID: book.id, progress: progress)
             statusMessage = "Progress updated"
         } catch {
-            errorMessage = error.localizedDescription
+            saveError = error.localizedDescription
         }
     }
 }

@@ -4,22 +4,15 @@ struct LibraryView: View {
     let environment: AppEnvironment
 
     @State private var selectedShelf: Shelf?
-    @State private var items: [LibraryItem] = []
-    @State private var isLoading = true
-    @State private var errorMessage: String?
-    @State private var loadedRevision: Int?
 
     init(environment: AppEnvironment, initialShelf: Shelf? = nil) {
         self.environment = environment
         _selectedShelf = State(initialValue: initialShelf)
     }
 
-    private var visibleItems: [LibraryItem] {
-        guard let selectedShelf else { return items }
-        return items.filter { $0.shelf == selectedShelf }
-    }
-
     var body: some View {
+        let library = environment.library
+        let visibleItems = library.items(on: selectedShelf)
         List {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -42,17 +35,17 @@ struct LibraryView: View {
             .listRowBackground(Color.clear)
 
             Group {
-                if isLoading {
+                if library.isLoading {
                     ProgressView("Loading library...")
                         .frame(maxWidth: .infinity)
                         .padding(.top, 48)
-                } else if let errorMessage {
+                } else if let errorMessage = library.loadError {
                     ContentUnavailableView {
                         Label("Couldn't Load Library", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(errorMessage)
                     } actions: {
-                        Button("Try Again") { Task { await loadItems() } }
+                        Button("Try Again") { Task { await library.load() } }
                     }
                 } else if visibleItems.isEmpty {
                     ContentUnavailableView(
@@ -91,28 +84,10 @@ struct LibraryView: View {
         .accessibilityValue(selectedShelf?.rawValue ?? "all")
         .navigationTitle("Library")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: environment.libraryRevision) {
-            guard loadedRevision != environment.libraryRevision else { return }
-            await loadItems()
+        .task {
+            await environment.library.load()
         }
     }
-
-    @MainActor
-    private func loadItems() async {
-        let revision = environment.libraryRevision
-        isLoading = items.isEmpty
-        errorMessage = nil
-        defer { if !Task.isCancelled { isLoading = false } }
-        do {
-            let loaded = try await environment.libraryRepository.fetchLibrary(shelf: nil)
-            try Task.checkCancellation()
-            if items != loaded { items = loaded }
-            loadedRevision = revision
-        } catch {
-            if !Task.isCancelled { errorMessage = error.localizedDescription }
-        }
-    }
-
 }
 
 private struct LibraryItemCard: View {

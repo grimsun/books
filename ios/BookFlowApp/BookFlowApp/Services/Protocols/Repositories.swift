@@ -15,8 +15,11 @@ protocol BooksRepository {
 @MainActor
 protocol LibraryRepository {
     func fetchLibrary(shelf: Shelf?) async throws -> [LibraryItem]
-    func upsertLibraryItem(bookID: String, shelf: Shelf, owned: Bool) async throws
-    func updateProgress(bookID: String, progress: ReadingProgress) async throws
+    /// Saves `book`, or moves an already saved copy to `shelf`, and returns the stored item.
+    @discardableResult
+    func upsertLibraryItem(book: Book, shelf: Shelf, owned: Bool) async throws -> LibraryItem
+    @discardableResult
+    func updateProgress(bookID: String, progress: ReadingProgress) async throws -> LibraryItem
     func removeLibraryItem(bookID: String) async throws
 }
 

@@ -17,7 +17,7 @@ struct HomeView: View {
                         WeeklyRhythmStrip(session: environment.session, now: now)
                     }
 
-                    CurrentlyReadingSection(environment: environment, items: environment.homeFeed.currentlyReading)
+                    CurrentlyReadingSection(environment: environment, items: environment.homeFeed.currentlyReading(in: environment.library))
 
                     RecommendedSection(environment: environment, items: environment.homeFeed.recommendations)
 
@@ -39,8 +39,8 @@ struct HomeView: View {
                 .allowsHitTesting(false)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: environment.libraryRevision) {
-            await environment.homeFeed.refresh(environment: environment)
+        .task {
+            await environment.library.load()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
