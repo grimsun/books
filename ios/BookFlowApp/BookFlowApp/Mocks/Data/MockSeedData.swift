@@ -22,14 +22,6 @@ struct MoodRecommendationShelf: Identifiable, Hashable {
     var books: [Book] { recommendationBookIDs.compactMap { MockSeedData.booksByID[$0] } }
 }
 
-struct ReadingDayStatus: Identifiable, Hashable {
-    let id: String
-    let label: String
-    var isCompleted: Bool
-    let isToday: Bool
-    let date: Date
-}
-
 enum MockSeedData {
     static let leGuin = Author(id: "author_leguin", name: "Ursula K. Le Guin")
     static let martel = Author(id: "author_martel", name: "Yann Martel")
