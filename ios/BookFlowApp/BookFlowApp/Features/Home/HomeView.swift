@@ -42,6 +42,10 @@ struct HomeView: View {
         .task {
             await environment.library.load()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            // Posted at midnight and on time zone changes, so "today" moves while the app stays open.
+            now = Date()
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 now = Date()
