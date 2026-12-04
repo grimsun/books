@@ -124,7 +124,7 @@ final class SmoothInteractionTests: XCTestCase {
         for _ in 0..<3 {
             book.tap()
             XCTAssertTrue(app.navigationBars["Book"].waitForExistence(timeout: 3))
-            XCTAssertTrue(app.buttons["Save to Library"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["saveToLibrary"].waitForExistence(timeout: 3))
             app.navigationBars["Book"].buttons.firstMatch.tap()
             // No recovery swipe: a reset must fail rather than be repaired by the test.
             assertRestored(book, to: frame, in: home, app: app)

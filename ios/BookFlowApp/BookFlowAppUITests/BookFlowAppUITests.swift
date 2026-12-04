@@ -68,6 +68,35 @@ final class BookFlowAppUITests: XCTestCase {
     }
 
     @MainActor
+    func testBookDetailClosesNumberPadAndKeepsDraftAcrossTabs() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["BOOKFLOW_UI_TESTING"] = "1"
+        app.launchEnvironment["BOOKFLOW_RESET_TEST_DATA"] = "1"
+        app.launch()
+        app.buttons["Continue"].tap()
+        app.tabBars.buttons["Library"].tap()
+        let book = app.buttons["library-book-book_left_hand"]
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        book.tap()
+
+        let updateShelf = app.buttons["Update Shelf"]
+        XCTAssertTrue(updateShelf.waitForExistence(timeout: 3))
+        XCTAssertFalse(updateShelf.isEnabled, "An unchanged shelf has nothing to save.")
+
+        let progress = app.textFields["readingProgress"]
+        progress.tap()
+        progress.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "200")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+
+        app.tabBars.buttons["Home"].tap()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(progress.waitForExistence(timeout: 3))
+        XCTAssertEqual(progress.value as? String, "200")
+    }
+
+    @MainActor
     func testSearchOpensBookAndSavesToLibrary() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
