@@ -49,6 +49,8 @@ struct OnboardingView: View {
                 }
             }
             .padding()
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
         .navigationBarBackButtonHidden(true)
     }

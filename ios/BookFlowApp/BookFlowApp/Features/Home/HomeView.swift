@@ -5,6 +5,7 @@ struct HomeView: View {
     let environment: AppEnvironment
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var now = Date()
 
     var body: some View {
@@ -27,7 +28,7 @@ struct HomeView: View {
 
                     ListsSection(environment: environment, curatedLists: MockSeedData.curatedLists)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 14)
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
@@ -67,7 +68,7 @@ struct HomeView: View {
 
             ZStack {
                 Circle()
-                    .fill(Color.white.opacity(0.75))
+                    .fill(Color.bookflowSurface)
                     .frame(width: 42, height: 42)
 
                 Image(systemName: "books.vertical.fill")
@@ -75,7 +76,7 @@ struct HomeView: View {
             }
             .overlay(
                 Circle()
-                    .stroke(Color.white.opacity(0.6), lineWidth: 1)
+                    .stroke(Color.bookflowSurfaceStroke, lineWidth: 1)
             )
         }
     }
@@ -116,11 +117,11 @@ private struct WeeklyRhythmStrip: View {
                         if day.isCompleted {
                             Image(systemName: "checkmark")
                                 .font(.caption.weight(.bold))
-                                .foregroundStyle(day.isToday ? Color.white : Color.bookflowGreen)
+                                .foregroundStyle(day.isToday ? Color(uiColor: .systemBackground) : Color.bookflowGreen)
                         } else {
                             Text(day.label)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(day.isToday ? Color.white : Color.secondary)
+                                .foregroundStyle(day.isToday ? Color(uiColor: .systemBackground) : Color.secondary)
                         }
                     }
                     .overlay(
@@ -161,16 +162,16 @@ private struct WeeklyRhythmStrip: View {
             return Color.bookflowGreen
         }
         if day.isCompleted {
-            return Color(red: 0.87, green: 0.93, blue: 0.85)
+            return Color.bookflowSage
         }
-        return Color.white.opacity(0.72)
+        return Color.bookflowSurface
     }
 
     private func circleStroke(for day: ReadingDayStatus) -> Color {
         if day.isToday {
-            return Color.white.opacity(0.78)
+            return Color.bookflowSurfaceStroke
         }
-        return Color.white.opacity(0.6)
+        return Color.bookflowSurfaceStroke
     }
 }
 
@@ -517,7 +518,7 @@ private struct CuratedListMosaic: View {
             }
         }
         .padding(10)
-        .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color.bookflowSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     @ViewBuilder
@@ -526,7 +527,7 @@ private struct CuratedListMosaic: View {
             RemoteCoverView(url: book.coverURL, width: width, height: height)
         } else {
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color.white.opacity(0.6))
+                .fill(Color.bookflowSurface)
                 .frame(width: width, height: height)
         }
     }
@@ -578,7 +579,7 @@ private struct FeaturedReadingCard: View {
 
                         if let fraction = progress.fraction(pageCount: item.book.pageCount) {
                             ProgressView(value: fraction)
-                                .tint(Color.bookflowSage)
+                                .tint(Color(red: 0.84, green: 0.91, blue: 0.82))
                         }
                     }
                 }
@@ -670,7 +671,7 @@ private struct CardTagRow: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(Color.white.opacity(0.72), in: Capsule())
+            .background(Color.bookflowSurface, in: Capsule())
     }
 }
 

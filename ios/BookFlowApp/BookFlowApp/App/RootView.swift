@@ -13,7 +13,6 @@ struct RootView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
         .tint(Color.bookflowGreen)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             CoverImagePipeline.shared.discardDecodedImages()
@@ -33,38 +32,41 @@ struct RootView: View {
     }
 }
 
+private enum MainTab: String, Hashable {
+    case home, library, discover, profile
+}
+
+/// Tab bar on iPhone and in narrow windows; a sidebar on a full-width iPad.
 private struct MainTabView: View {
     let environment: AppEnvironment
+    @SceneStorage("main-tab") private var selection: MainTab = .home
 
     var body: some View {
-        TabView {
-            NavigationStack {
-                HomeView(environment: environment)
-            }
-            .tabItem {
-                Label("Home", systemImage: "house")
-            }
-
-            NavigationStack {
-                SearchView(environment: environment)
-            }
-            .tabItem {
-                Label("Search", systemImage: "magnifyingglass")
+        TabView(selection: $selection) {
+            Tab("Home", systemImage: "house", value: MainTab.home) {
+                NavigationStack {
+                    HomeView(environment: environment)
+                }
             }
 
-            NavigationStack {
-                LibraryView(environment: environment)
-            }
-            .tabItem {
-                Label("Library", systemImage: "books.vertical")
+            Tab("Library", systemImage: "books.vertical", value: MainTab.library) {
+                NavigationStack {
+                    LibraryView(environment: environment)
+                }
             }
 
-            NavigationStack {
-                ProfileView(environment: environment)
+            Tab("Search", systemImage: "magnifyingglass", value: MainTab.discover) {
+                NavigationStack {
+                    SearchView(environment: environment)
+                }
             }
-            .tabItem {
-                Label("Profile", systemImage: "person")
+
+            Tab("Profile", systemImage: "person", value: MainTab.profile) {
+                NavigationStack {
+                    ProfileView(environment: environment)
+                }
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
     }
 }

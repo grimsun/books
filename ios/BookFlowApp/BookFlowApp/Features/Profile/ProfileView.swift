@@ -87,11 +87,11 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(Color.white.opacity(0.7))
+                .fill(Color.bookflowSurface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.75), lineWidth: 1)
+                .strokeBorder(Color.bookflowSurfaceStroke, lineWidth: 1)
         )
     }
 
