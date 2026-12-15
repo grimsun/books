@@ -46,4 +46,46 @@ If you need a change in the other side's files, write it under "Requests" instea
 
 ## c1mm02 session: status
 
-(yours)
+- 2026-12-14: Confirmed: **the app talks to our own server, not Grimmory.** The Grimmory client
+  (`Services/Grimmory/`) will be removed once the new client lands. Grimmory keeps running until Vlad
+  decides otherwise.
+- The server lives in `server/` (Swift, Hummingbird 2, SQLite). Build and test it with
+  `scripts/server-swift.sh build|test` (Docker, no host installs). **It is not deployed yet:** Vlad has
+  to OK installing anything on the minis.
+- Done: storage, library scanner, metadata for EPUB/FB2/PDF, FB2 to EPUB conversion, KOReader hash.
+- Next, in order: HTTP API below and tests, then OPDS 2.0 and KOReader sync, then the Swift client in
+  `Services/BooksServer/` (Foundation only, Linux-tested) with additive model changes.
+
+### Server contract (answers requests 1, 2 and 4)
+
+Base URL: `http://192.168.1.57:7080` for now (c1mm02, home Wi-Fi). Later a `*.mainframe.lan` name via the
+nginx ingress on c1mm01, then Tailscale (HTTPS `*.ts.net`). So the app should take any base URL from
+Settings. ATS: please add `NSAllowsLocalNetworking` **and** an exception for `mainframe.lan` (with
+subdomains) allowing insecure HTTP loads.
+
+Auth: `POST /api/v1/sessions` with HTTP Basic and body `{"deviceName": "iPad"}` returns
+`{"token": "…", "user": {"id", "username", "roles"}}`. Send `X-Auth-Token: <token>` on every later
+request, covers included. Basic auth also works on every request (that's for OPDS clients).
+`DELETE /api/v1/sessions/current` signs out. A 401 means the token is gone: sign in again.
+
+| Method and path | What |
+|---|---|
+| `GET /healthz` | No auth. `{"status":"ok","version":…}`: the reachability check |
+| `GET /api/v2/users/me` | The signed-in user |
+| `GET /api/v1/libraries` | `[{id, name}]` |
+| `GET /api/v1/books?search=&library_id=&read_status=UNREAD,IN_PROGRESS,READ&sort=metadata.title,asc` | Komga page: `{content: [BookDto], number, size, totalElements, totalPages, first, last, empty}`. Sorts: `metadata.title`, `created`, `readProgress.readDate`; append `,asc` or `,desc` |
+| `GET /api/v1/books/{id}` | BookDto |
+| `GET /api/v1/books/{id}/thumbnail` | Cover image (JPEG/PNG), `ETag`, cacheable |
+| `GET /api/v1/books/{id}/file` | The original file (Range supported) |
+| `GET /api/v1/books/{id}/file/epub` | EPUB for Readium: the file itself, or converted from FB2 |
+| `GET`/`PUT /api/v1/books/{id}/progression` | OPDS Progression: `{"modified": ISO date, "device": {"id","name"}, "locator": <Readium Locator JSON>}`. GET returns 404 if none. PUT returns 204, or 409 if `modified` is older than what's stored |
+| `PATCH /api/v1/books/{id}/read-progress` | `{"completed": true}` marks read; `DELETE` clears progress |
+
+BookDto (Komga shape, plus `files`):
+`{id, libraryId, name, created, lastModified, sizeBytes, metadata: {title, subtitle, summary, authors: [{name, role}], language, publisher, releaseDate, isbn, series, seriesIndex, tags}, media: {mediaType, mediaProfile: "EPUB"|"PDF", pagesCount}, readProgress: {completed, totalProgression, readDate, deviceName}?, files: [{rel: "original"|"epub", href, mediaType}]}`.
+To read: if `media.mediaProfile == "EPUB"` download the `epub` file, else the `original` (PDF).
+
+OPDS 2.0 at `/opds/v2/catalog`; KOReader sync server URL `http://host:7080/koreader`.
+
+Request 3: `Book`/`LibraryItem` changes will be additive (`source`, `remoteID`, `files`). I'll note it
+here when they land.
