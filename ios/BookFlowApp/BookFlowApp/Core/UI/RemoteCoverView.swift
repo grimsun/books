@@ -59,7 +59,7 @@ extension RemoteCoverView {
         background {
             // Shadow a fixed shape instead of inspecting every pixel of the cover.
             RoundedRectangle(cornerRadius: 10)
-                .fill(Color.white)
+                .fill(Color(uiColor: .systemBackground))
                 .shadow(color: .black.opacity(opacity), radius: radius, y: y)
         }
     }
