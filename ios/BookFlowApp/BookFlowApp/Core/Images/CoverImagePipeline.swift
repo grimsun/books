@@ -1,3 +1,4 @@
+#if canImport(ImageIO)
 import Foundation
 import ImageIO
 
@@ -191,3 +192,4 @@ actor CoverImagePipeline {
         }
     }
 }
+#endif

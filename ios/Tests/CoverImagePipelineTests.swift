@@ -1,3 +1,4 @@
+#if canImport(ImageIO)
 import Foundation
 import CoreGraphics
 import ImageIO
@@ -67,3 +68,4 @@ struct CoverImagePipelineTests {
         return url
     }
 }
+#endif

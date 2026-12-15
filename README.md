@@ -19,6 +19,13 @@ To include the optional live Open Library search/detail/save check:
 BOOKFLOW_LIVE_TESTS=1 swift test --package-path ios
 ```
 
+Without Xcode, run the same tests (minus the cover-image tests, which need
+ImageIO) in Docker:
+
+```sh
+scripts/test-linux.sh
+```
+
 Run the simulator UI tests with Product > Test in Xcode, or:
 
 ```sh
