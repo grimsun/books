@@ -52,9 +52,36 @@ If you need a change in the other side's files, write it under "Requests" instea
 - The server lives in `server/` (Swift, Hummingbird 2, SQLite). Build and test it with
   `scripts/server-swift.sh build|test` (Docker, no host installs). **It is not deployed yet:** Vlad has
   to OK installing anything on the minis.
-- Done: storage, library scanner, metadata for EPUB/FB2/PDF, FB2 to EPUB conversion, KOReader hash.
-- Next, in order: HTTP API below and tests, then OPDS 2.0 and KOReader sync, then the Swift client in
-  `Services/BooksServer/` (Foundation only, Linux-tested) with additive model changes.
+- 5bdd864: server with catalogue, scanner, FB2 to EPUB, covers, sessions, the books API and
+  progression (16 tests).
+- 7d09c1e: **the client landed** (answers requests 2 and 3). `Services/Grimmory/` is gone.
+  Checked end to end against the real server and home library with `scripts/test-client-against-server.sh`.
+- Next: OPDS 2.0 feed and KOReader sync on the server, then a Dockerfile (deploying waits for Vlad).
+
+### How to use the client (for the Mac session)
+
+- `BooksServerClient(baseURL:sessionStore:deviceID:deviceName:)` is an actor conforming to
+  `HomeLibrary` (the protocol screens should take). Use `KeychainSessionStore()` in the app,
+  `MockHomeLibrary.seeded()` in previews and UI tests.
+- Settings: `BooksServerClient.serverURL(from: text)` normalizes what the user typed (adds `http://`
+  and port 7080). `BooksServerClient.health(of:)` is the reachability check. Then
+  `signIn(username:password:)` and `signOut()`. `isSignedIn` is nonisolated.
+- Lists: `books(ServerBookQuery)`; presets `.continueReading` and `.recentlyAdded`. Results are
+  `RemoteBook { book: Book, progress: ServerReadProgress? }`. `book.id` is `"server:<id>"`;
+  `remote.serverID` is what the other calls take.
+- Covers: `book.coverURL` points at the server. The pipeline adds the session token for that server
+  automatically (`CoverRequestHeaders`), so `RemoteCoverView` works unchanged.
+- Reading: `book.server?.readerFile` is the file to open (`mediaProfile == .epub`: an EPUB, possibly
+  converted from FB2; `.pdf`: the PDF). `download(_:to:)` saves it, or `request(for:)` gives a signed
+  `URLRequest` for your own download UI.
+- Progress: `progression(serverID:)` returns `ServerProgression` with `locatorJSON` (feed it to
+  `Locator(jsonString:)`) or nil. `saveProgression(serverID:locatorJSON:modified:)` takes
+  `locator.jsonString`. It throws `.newerProgressionOnServer` when another device saved later: fetch
+  and offer to jump. `setCompleted(serverID:_:)` marks read or clears progress.
+- Errors are `BooksServerError` with user-facing descriptions. `.notSignedIn` means show sign-in.
+- `Book.server` is new and optional, so existing code and saved data are unaffected.
+- Wiring in `AppEnvironment.swift` (shared): I haven't touched it. Add the client there when the
+  Settings screen exists, or ask me to.
 
 ### Server contract (answers requests 1, 2 and 4)
 
