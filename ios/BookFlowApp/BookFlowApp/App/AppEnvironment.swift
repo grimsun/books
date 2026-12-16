@@ -54,13 +54,18 @@ final class AppEnvironment {
     /// Device-backed library, profile and session around the given book source.
     private static func local(books: any BooksRepository, storageURL: URL, seedItems: [LibraryItem],
                               defaults: UserDefaults) -> AppEnvironment {
-        AppEnvironment(
+        let library = LocalLibraryRepository(storageURL: storageURL, seedItems: seedItems)
+        let profile = LocalProfileRepository(defaults: defaults)
+        let recommendations: any RecommendationsRepository = (books as? any BookDiscovery).map {
+            OpenLibraryRecommendationsRepository(discovery: $0, profile: profile, library: library)
+        } ?? MockRecommendationsRepository()
+        return AppEnvironment(
             authRepository: MockAuthRepository(),
             booksRepository: books,
-            libraryRepository: LocalLibraryRepository(storageURL: storageURL, seedItems: seedItems),
-            recommendationsRepository: MockRecommendationsRepository(),
-            profileRepository: LocalProfileRepository(defaults: defaults),
-            goalsRepository: MockGoalsRepository(),
+            libraryRepository: library,
+            recommendationsRepository: recommendations,
+            profileRepository: profile,
+            goalsRepository: LocalGoalsRepository(defaults: defaults, library: library),
             session: SessionStore(defaults: defaults)
         )
     }

@@ -72,11 +72,14 @@ private actor LibraryStorageWorker {
         let item: LibraryItem
         if let index = updated.firstIndex(where: { $0.book.id == book.id }) {
             // Keep the saved copy of the book so progress stays tied to the same page count.
+            if shelf != updated[index].shelf {
+                updated[index].finishedAt = shelf == .finished ? Date() : nil
+            }
             updated[index].shelf = shelf
             updated[index].owned = owned
             item = updated[index]
         } else {
-            item = LibraryItem(book: book, shelf: shelf, owned: owned)
+            item = LibraryItem(book: book, shelf: shelf, owned: owned, finishedAt: shelf == .finished ? Date() : nil)
             updated.insert(item, at: 0)
         }
         try save(updated)

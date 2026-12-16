@@ -92,7 +92,14 @@ final class MockProfileRepository: ProfileRepository {
 }
 
 final class MockGoalsRepository: GoalsRepository {
+    private var goal = MockSeedData.currentGoal
+
     func fetchCurrentGoal() async throws -> ReadingGoal {
-        MockSeedData.currentGoal
+        goal
+    }
+
+    func updateTarget(_ booksTarget: Int) async throws -> ReadingGoal {
+        goal.booksTarget = max(1, booksTarget)
+        return goal
     }
 }

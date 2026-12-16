@@ -37,4 +37,7 @@ protocol ProfileRepository {
 @MainActor
 protocol GoalsRepository {
     func fetchCurrentGoal() async throws -> ReadingGoal
+    /// Sets this year's target (at least 1) and returns the updated goal.
+    @discardableResult
+    func updateTarget(_ booksTarget: Int) async throws -> ReadingGoal
 }

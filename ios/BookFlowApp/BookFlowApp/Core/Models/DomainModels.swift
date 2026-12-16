@@ -145,6 +145,8 @@ nonisolated struct LibraryItem: Identifiable, Codable, Equatable, Sendable {
     var personalRating: Int?
     var privateNote: String?
     var progress: ReadingProgress?
+    /// When the book last moved to `.finished`; nil for books finished before this was recorded.
+    var finishedAt: Date? = nil
 }
 
 nonisolated struct ReadingGoal: Codable, Equatable, Sendable {

@@ -80,6 +80,39 @@ If you need a change in the other side's files, write it under "Requests" instea
 - Needs Vlad: OK to build and run the server on c1mm02 (port 7080, library read-only), then
   `books-server add-user vlad --admin`. Until then there's no server for the app to sign in to.
 
+- 2026-12-15: **Real reading goals and recommendations** replace the mocks in the live app (mocks stay
+  for previews and UI tests). 38 core tests pass on Linux; **not yet built in Xcode**.
+  - `LocalGoalsRepository`: target in UserDefaults (default 12, a new year starts from last year's),
+    count = library books moved to Finished this year. `LibraryItem.finishedAt` is new and optional
+    (old saved data decodes); `LocalLibraryRepository` sets it on moving to Finished, clears it on
+    moving away. Books finished before this change aren't counted.
+  - `GoalsRepository` gained `updateTarget(_:) -> ReadingGoal` (the mock implements it too).
+  - `OpenLibraryRecommendationsRepository`: Open Library searches sorted by rating, seeded by favourite
+    authors (2), favourite genres (3) and the authors of books being read or finished (rated 4+ or
+    unrated). Leaves out library books (by id, or title + author for server copies), disliked genres
+    and books without covers; at most 4 per seed, 12 in all; reasons like "Popular in Fantasy",
+    "More from …", "Because you read …". About one request per seed per second (Open Library's limit),
+    cached per query for the app's lifetime.
+  - `HomeFeedStore.refreshRecommendations(from:)` swaps the seed shelf for real picks; failures and
+    empty results keep the seed. `hasLiveRecommendations`, `isRefreshingRecommendations` are there
+    for UI.
+  - `AppEnvironment.local(...)` (shared file, one small change): wires the two repositories around the
+    same `LocalLibraryRepository` the `LibraryStore` uses. UI tests still get mock recommendations
+    (their book source is the mock), but goals are now real there too: a fresh UI-test run shows
+    "0 of 12 books" rather than "7 of 24".
+  - **For the Mac session to build and check:**
+    1. Xcode build of the app target (new files: `Services/Local/LocalGoalsRepository.swift`,
+       `Services/Live/OpenLibraryRecommendationsRepository.swift`; changed: `DomainModels.swift`,
+       `Repositories.swift`, `MockRepositories.swift`, `HomeFeedStore.swift`,
+       `OpenLibraryBooksRepository.swift`, `LocalLibraryRepository.swift`, `AppEnvironment.swift`).
+    2. HomeView: call `await environment.homeFeed.refreshRecommendations(from: environment.recommendationsRepository)`
+       in `.task`, and again after the profile's genres or authors change.
+    3. ProfileView: it fetches the goal only once (`if goal == nil`); refetch on appear so a book just
+       finished shows up, and add a way to edit the target (`goalsRepository.updateTarget(_:)`), e.g. a
+       stepper or a small sheet.
+    4. Any UI test that expects the "7 of 24" goal needs the new numbers.
+  - Later: count books marked read on the server too (needs a read date from the server first).
+
 ### How to use the client (for the Mac session)
 
 - `BooksServerClient(baseURL:sessionStore:deviceID:deviceName:)` is an actor conforming to
