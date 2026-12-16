@@ -51,7 +51,10 @@ If you need a change in the other side's files, write it under "Requests" instea
     Library picks show on iPad and iPhone), Profile refetches the goal on every appear and has a
     stepper for the yearly target (persists). All 12 UI tests pass on iPhone; none expected
     "7 of 24".
-- Next: iPad UI tests (Split View, both orientations), pull-to-refresh/progress on the Home
+  - UI tests now pass on iPad Pro 13" too (12/12, and 12/12 again on iPhone 17 Pro): tab
+    lookups go through `app.tabButton(_:)` in `BookFlowAppUITests/UITestTabs.swift` (the iPad
+    sidebar-adaptable TabView has no TabBar), plus `closeNumberPad()` / `goBack()` helpers.
+- Next: iPad UI tests in Split View and landscape, pull-to-refresh/progress on the Home
   library rail, highlights.
 - Readium note: in 3.11 `Locator.jsonString` is a throwing **method**: `try locator.jsonString()`.
 
