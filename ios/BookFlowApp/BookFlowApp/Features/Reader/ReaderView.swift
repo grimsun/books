@@ -12,6 +12,8 @@ struct ReaderDocument: Identifiable {
     let fileURL: URL
     /// Readium Locator JSON to start from.
     let initialLocatorJSON: String?
+    /// 0...1 to start from when there's no locator, e.g. a position synced from KOReader or Readest.
+    var initialProgression: Double? = nil
     /// Called with the Locator JSON and total progression, debounced while reading and on close.
     let savePosition: @MainActor (String, Double?) -> Void
     var onOpen: @MainActor () -> Void = {}
@@ -20,6 +22,7 @@ struct ReaderDocument: Identifiable {
     static func device(_ book: ReadableBook, library: ReaderLibrary) -> ReaderDocument {
         ReaderDocument(id: book.id, title: book.title, format: book.format, fileURL: library.fileURL(for: book),
                        initialLocatorJSON: book.locatorJSON,
+                       initialProgression: nil,
                        savePosition: { json, progression in
                            library.savePosition(bookID: book.id, locatorJSON: json, totalProgression: progression)
                        },
@@ -142,7 +145,10 @@ final class ReaderModel {
 
     static func open(document: ReaderDocument, settings: ReaderSettings) async throws -> ReaderModel {
         let publication = try await ReadiumOpener.shared.open(document.fileURL)
-        let initial = document.initialLocatorJSON.flatMap { try? Locator(jsonString: $0) }
+        var initial = document.initialLocatorJSON.flatMap { try? Locator(jsonString: $0) }
+        if initial == nil, let fraction = document.initialProgression, fraction > 0 {
+            initial = await publication.locate(progression: min(fraction, 1))
+        }
         let navigator: any VisualNavigator & UIViewController
         if publication.conforms(to: .pdf) {
             navigator = try PDFNavigatorViewController(
