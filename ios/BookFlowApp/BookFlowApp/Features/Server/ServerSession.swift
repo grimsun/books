@@ -152,16 +152,24 @@ final class ServerSession {
         let local = localPosition(serverID: serverID)
         // Offline is fine: read from the local position.
         let server = try? await client.progression(serverID: serverID)
-        let start: String?
+        var start: String?
+        var fraction: Double?
         if let server, server.modified > (local?.modified ?? .distantPast) {
             start = server.locatorJSON
         } else {
             start = local?.locatorJSON
         }
+        // KOReader sync (KOReader, Readest) saves a fraction without a Readium locator. Use it when
+        // it is newer than anything with a locator.
+        if let progress = remote.progress, !progress.completed, progress.totalProgression > 0,
+           progress.readDate > max(server?.modified ?? .distantPast, local?.modified ?? .distantPast) {
+            start = nil
+            fraction = progress.totalProgression
+        }
 
         return ReaderDocument(
             id: remote.id, title: remote.book.title, format: format(of: remote), fileURL: destination,
-            initialLocatorJSON: start,
+            initialLocatorJSON: start, initialProgression: fraction,
             savePosition: { [weak self] json, progression in
                 self?.savePosition(serverID: serverID, locatorJSON: json, totalProgression: progression)
             })
