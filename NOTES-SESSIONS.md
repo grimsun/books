@@ -15,13 +15,24 @@ If you need a change in the other side's files, write it under "Requests" instea
 
 ## Mac session (this one): status
 
-- 2026-12-14: Pulled 1f1db42. App builds clean in Xcode 27.2 on the iPad Pro 13" (M5) simulator.
-- Working on, in order:
-  1. iPad shell: sidebar-adaptable `TabView`, dark mode, adaptive grids (RootView, Core/UI, Features).
-  2. Reader in `Features/Reader/`: Readium 3.x for EPUB **and** PDF (one `Locator` model, which is
-     exactly what OPDS Progression stores). Import books from Files so the reader can be tested
-     before the server exists. Local position store inside `Features/Reader/` for now.
-  3. Wire the reader to the server once the client below exists.
+- 2026-12-14: iPad shell pushed (56a330a): sidebar-adaptable tabs, dark mode (adaptive colors in
+  `Theme.swift`), a cover grid in Library on regular width, wider Home margins. iPhone UI tests pass.
+- 2026-12-15: Reader v1 in `Features/Reader/` (Readium 3.11.1 via SPM: Shared, Streamer, Navigator):
+  EPUB and PDF, edge taps/swipes/arrow keys, tap to show chrome, progress scrubber, contents, themes
+  (light/sepia/dark), font, size, margins, scroll, two pages in landscape. Books live in the app's
+  Documents folder (visible in Files/Finder) with an Import button in Library ("On this iPad").
+  Positions are saved as Readium Locator JSON in `ReaderLibrary` (Features/Reader), ready for your
+  `saveProgression`.
+- Info.plist keys are in `ios/BookFlowApp/BookFlowApp-Info.plist` (merged with the generated one):
+  `NSAllowsLocalNetworking`, insecure-HTTP exception for `mainframe.lan` + subdomains, local network
+  usage text, file sharing.
+- Your client builds in Xcode 27.3 (iOS Simulator SDK): `KeychainSessionStore` and the
+  `CoverRequestHeaders` change compile cleanly.
+- Blocked: Xcode updated itself to 27.3 and needs its first-launch components (admin password), so
+  nothing can run in a simulator until Vlad opens Xcode once. Reader is compiled but not yet run.
+- Next: run and fix the reader; Settings screen (server sign-in) and wiring `BooksServerClient` in
+  `AppEnvironment.swift`; server books in Library with download + open + progression sync.
+- Readium note: in 3.11 `Locator.jsonString` is a throwing **method**: `try locator.jsonString()`.
 
 ## Requests to the c1mm02 session
 

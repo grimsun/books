@@ -6,6 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		RD0000000000000000000021 /* ReadiumShared in Frameworks */ = {isa = PBXBuildFile; productRef = RD0000000000000000000011 /* ReadiumShared */; };
+		RD0000000000000000000022 /* ReadiumStreamer in Frameworks */ = {isa = PBXBuildFile; productRef = RD0000000000000000000012 /* ReadiumStreamer */; };
+		RD0000000000000000000023 /* ReadiumNavigator in Frameworks */ = {isa = PBXBuildFile; productRef = RD0000000000000000000013 /* ReadiumNavigator */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		B00CF1000000000000000001 /* BookFlowAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = BookFlowAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F57704732F5E757F008DE910 /* BookFlowApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BookFlowApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -26,6 +32,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				RD0000000000000000000021 /* ReadiumShared in Frameworks */,
+				RD0000000000000000000022 /* ReadiumStreamer in Frameworks */,
+				RD0000000000000000000023 /* ReadiumNavigator in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -83,6 +92,9 @@
 			);
 			name = BookFlowApp;
 			packageProductDependencies = (
+				RD0000000000000000000011 /* ReadiumShared */,
+				RD0000000000000000000012 /* ReadiumStreamer */,
+				RD0000000000000000000013 /* ReadiumNavigator */,
 			);
 			productName = BookFlowApp;
 			productReference = F57704732F5E757F008DE910 /* BookFlowApp.app */;
@@ -112,6 +124,9 @@
 			);
 			mainGroup = F577046A2F5E757F008DE910;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				RD0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-toolkit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F57704742F5E757F008DE910 /* Products */;
 			projectDirPath = "";
@@ -312,6 +327,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BookFlowApp-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -343,6 +359,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BookFlowApp-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -388,6 +405,34 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+/* Begin XCRemoteSwiftPackageReference section */
+		RD0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-toolkit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/readium/swift-toolkit.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 3.11.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		RD0000000000000000000011 /* ReadiumShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = RD0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-toolkit" */;
+			productName = ReadiumShared;
+		};
+		RD0000000000000000000012 /* ReadiumStreamer */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = RD0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-toolkit" */;
+			productName = ReadiumStreamer;
+		};
+		RD0000000000000000000013 /* ReadiumNavigator */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = RD0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-toolkit" */;
+			productName = ReadiumNavigator;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F577046B2F5E757F008DE910 /* Project object */;
 }

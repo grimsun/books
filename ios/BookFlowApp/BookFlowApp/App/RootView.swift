@@ -2,6 +2,8 @@ import SwiftUI
 
 struct RootView: View {
     @State private var environment = AppEnvironment.app()
+    @State private var readerLibrary = ReaderLibrary.app()
+    @State private var readerSettings = ReaderSettings()
 
     var body: some View {
         Group {
@@ -14,6 +16,8 @@ struct RootView: View {
             }
         }
         .tint(Color.bookflowGreen)
+        .environment(readerLibrary)
+        .environment(readerSettings)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             CoverImagePipeline.shared.discardDecodedImages()
         }
