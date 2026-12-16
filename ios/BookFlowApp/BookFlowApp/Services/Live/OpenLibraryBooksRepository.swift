@@ -21,13 +21,14 @@ enum OpenLibraryRepositoryError: LocalizedError {
 }
 
 @MainActor
-final class OpenLibraryBooksRepository: BooksRepository {
+final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
     private let session: URLSession?
     private let decodingWorker = OpenLibraryDecodingWorker()
     private let fallback = MockBooksRepository()
     private var cachedBooks: [String: Book] = [:]
     private var detailedBookIDs: Set<String> = []
     private var cachedSearches: [String: [Book]] = [:]
+    private var cachedDiscoveries: [String: [Book]] = [:]
     private var nextRequestDate = Date.distantPast
     private let requestInterval: TimeInterval
 
@@ -101,13 +102,23 @@ final class OpenLibraryBooksRepository: BooksRepository {
         return book
     }
 
-    private func search(query: String, limit: Int) async throws -> [Book] {
+    /// Highly rated works for a subject or author; Open Library's `rating` sort favours well-known, well-liked books.
+    func discover(_ query: DiscoveryQuery, limit: Int) async throws -> [Book] {
+        let key = "\(query.searchQuery)|\(limit)"
+        if let cached = cachedDiscoveries[key] { return cached }
+        let books = try await search(query: query.searchQuery, limit: limit, sort: "rating")
+        cachedDiscoveries[key] = books
+        return books
+    }
+
+    private func search(query: String, limit: Int, sort: String? = nil) async throws -> [Book] {
         var components = URLComponents(string: "https://openlibrary.org/search.json")!
         components.queryItems = [
             URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "limit", value: String(limit)),
             URLQueryItem(name: "fields", value: "key,title,author_name,author_key,first_publish_year,cover_i,isbn,subject,number_of_pages_median")
         ]
+        if let sort { components.queryItems?.append(URLQueryItem(name: "sort", value: sort)) }
         guard let url = components.url else { throw OpenLibraryRepositoryError.invalidURL }
         let response: OpenLibrarySearchResponse = try await request(urlString: url.absoluteString)
         var seen: Set<String> = []

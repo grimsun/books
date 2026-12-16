@@ -255,6 +255,24 @@ struct BookflowCoreTests {
         #expect(try await repository.fetchBookByISBN("978-1-234567-89-0").id == "/works/OL123W")
     }
 
+    @Test func discoverySortsByRatingAndCachesPerQuery() async throws {
+        let requests = Counter()
+        let repository = makeOpenLibrary { request in
+            requests.increment()
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+            #expect(query.first(where: { $0.name == "sort" })?.value == "rating")
+            #expect(query.first(where: { $0.name == "q" })?.value == #"subject:"science fiction""#)
+            return (200, Self.searchJSON)
+        }
+        let first = try await repository.discover(.subject("Science Fiction"), limit: 15)
+        let second = try await repository.discover(.subject("Science Fiction"), limit: 15)
+        #expect(first.map(\.id) == ["/works/OL123W"])
+        #expect(second == first)
+        #expect(requests.value == 1)
+        #expect(DiscoveryQuery.author(key: "/authors/OL26320A", name: "J.R.R. Tolkien").searchQuery == "author_key:OL26320A")
+        #expect(DiscoveryQuery.author(key: "local-1", name: "Ursula \"K\" Le Guin").searchQuery == #"author:"Ursula  K  Le Guin""#)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["BOOKFLOW_LIVE_TESTS"] == "1"))
     func liveOpenLibrarySearchDetailAndLibrarySave() async throws {
         let books = OpenLibraryBooksRepository()
