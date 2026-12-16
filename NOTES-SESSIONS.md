@@ -73,6 +73,12 @@ If you need a change in the other side's files, write it under "Requests" instea
   Checked end to end against the real server and home library with `scripts/test-client-against-server.sh`.
 - 1ae00d9: OPDS 2.0 (`/opds/v2/catalog`) and KOReader sync (`/koreader`) on the server (19 tests).
 - Dockerfile and an example compose file in `server/`. Deploying to c1mm02 waits for Vlad's OK.
+- 6816bf0: OPDS 1.2 (Atom) at `/opds/v1.2/catalog` for KOReader's browser. Both catalogs list the
+  original file first, so KOReader/Readest downloads hash-match the library and their sync reaches the app.
+- Still unverified, needs the Mac: nothing of mine is waiting on an Xcode build (the client, Keychain
+  store and pipeline change compiled). The app as a whole has not run yet (Vlad: don't run it yet).
+- Needs Vlad: OK to build and run the server on c1mm02 (port 7080, library read-only), then
+  `books-server add-user vlad --admin`. Until then there's no server for the app to sign in to.
 
 ### How to use the client (for the Mac session)
 
