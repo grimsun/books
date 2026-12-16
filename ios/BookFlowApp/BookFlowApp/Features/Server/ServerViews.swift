@@ -93,8 +93,7 @@ struct ServerBooksSection: View {
 
     let layout: Layout
     @Environment(ServerSession.self) private var server
-    @Environment(ReaderSettings.self) private var settings
-    @State private var openDocument: ReaderDocument?
+    @Environment(ReaderPresenter.self) private var reader
     @State private var openError: String?
 
     var body: some View {
@@ -144,10 +143,6 @@ struct ServerBooksSection: View {
                 if server.books.isEmpty { await server.refresh() }
                 await server.pushPendingPositions()
             }
-            .fullScreenCover(item: $openDocument) { document in
-                ReaderView(document: document, settings: settings)
-                    .onDisappear { Task { await server.refresh() } }
-            }
         }
     }
 
@@ -179,7 +174,8 @@ struct ServerBooksSection: View {
     private func open(_ remote: RemoteBook) async {
         do {
             openError = nil
-            openDocument = try await server.prepareToRead(remote)
+            let document = try await server.prepareToRead(remote)
+            reader.open(document) { [server] in Task { await server.refresh() } }
         } catch {
             openError = error.localizedDescription
         }

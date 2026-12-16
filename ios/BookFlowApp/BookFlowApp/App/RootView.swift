@@ -5,6 +5,7 @@ struct RootView: View {
     @State private var readerLibrary = ReaderLibrary.app()
     @State private var readerSettings = ReaderSettings()
     @State private var server = ServerSession.app()
+    @State private var reader = ReaderPresenter()
 
     var body: some View {
         Group {
@@ -16,10 +17,15 @@ struct RootView: View {
                 }
             }
         }
+        .fullScreenCover(item: $reader.document, onDismiss: reader.didClose) { document in
+            ReaderView(document: document, settings: readerSettings)
+                .tint(Color.bookflowGreen)
+        }
         .tint(Color.bookflowGreen)
         .environment(readerLibrary)
         .environment(readerSettings)
         .environment(server)
+        .environment(reader)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             CoverImagePipeline.shared.discardDecodedImages()
         }
