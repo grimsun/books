@@ -41,8 +41,44 @@ nonisolated struct Book: Identifiable, Codable, Hashable, Sendable {
     let publicationYear: Int?
     let isbn10: String?
     let isbn13: String?
+    /// Set for books on the home server; nil for Open Library and older saved books.
+    var server: ServerBookInfo? = nil
 
     var authorLine: String { authors.map(\.name).joined(separator: ", ") }
+}
+
+/// What the home server knows about one of its books.
+nonisolated struct ServerBookInfo: Codable, Hashable, Sendable {
+    nonisolated enum MediaProfile: String, Codable, Sendable {
+        /// Open with Readium's EPUB navigator (EPUBs, and FB2 converted on the server).
+        case epub = "EPUB"
+        case pdf = "PDF"
+    }
+
+    nonisolated struct File: Codable, Hashable, Sendable {
+        /// `original`, or `epub` for the reader-ready copy.
+        let rel: String
+        /// Path on the server, like `/api/v1/books/{id}/file/epub`.
+        let href: String
+        let mediaType: String
+    }
+
+    let serverID: String
+    let mediaProfile: MediaProfile
+    /// The original file's type (EPUB, FB2, PDF).
+    let mediaType: String
+    let sizeBytes: Int64
+    let files: [File]
+    let language: String?
+    let series: String?
+    let seriesIndex: Double?
+    let addedAt: Date?
+
+    /// The file the reader should download and open.
+    var readerFile: File? {
+        let preferred = mediaProfile == .epub ? "epub" : "original"
+        return files.first { $0.rel == preferred } ?? files.first { $0.rel == "original" }
+    }
 }
 
 nonisolated enum Shelf: String, Codable, CaseIterable, Identifiable, Sendable {
