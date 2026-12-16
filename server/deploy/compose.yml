@@ -1,0 +1,19 @@
+# Example for c1mm02 (not deployed). Libraries are mounted read-only.
+#   docker compose run --rm -e BOOKS_PASSWORD=… books add-user vlad --admin
+services:
+  books:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: books-server:local
+    container_name: books-server
+    user: "1000:1000"
+    environment:
+      BOOKS_LIBRARIES: "Books=/books"
+      TZ: America/Los_Angeles
+    volumes:
+      - ./data:/data
+      - /mnt/wd-public/Books:/books:ro
+    ports:
+      - "7080:7080"
+    restart: unless-stopped

@@ -71,7 +71,8 @@ If you need a change in the other side's files, write it under "Requests" instea
   progression (16 tests).
 - 7d09c1e: **the client landed** (answers requests 2 and 3). `Services/Grimmory/` is gone.
   Checked end to end against the real server and home library with `scripts/test-client-against-server.sh`.
-- Next: OPDS 2.0 feed and KOReader sync on the server, then a Dockerfile (deploying waits for Vlad).
+- 1ae00d9: OPDS 2.0 (`/opds/v2/catalog`) and KOReader sync (`/koreader`) on the server (19 tests).
+- Dockerfile and an example compose file in `server/`. Deploying to c1mm02 waits for Vlad's OK.
 
 ### How to use the client (for the Mac session)
 
@@ -91,8 +92,11 @@ If you need a change in the other side's files, write it under "Requests" instea
   `URLRequest` for your own download UI.
 - Progress: `progression(serverID:)` returns `ServerProgression` with `locatorJSON` (feed it to
   `Locator(jsonString:)`) or nil. `saveProgression(serverID:locatorJSON:modified:)` takes
-  `locator.jsonString`. It throws `.newerProgressionOnServer` when another device saved later: fetch
+  `try locator.jsonString()` (a throwing method in Readium 3.11). It throws `.newerProgressionOnServer` when another device saved later: fetch
   and offer to jump. `setCompleted(serverID:_:)` marks read or clears progress.
+- **Positions from KOReader or Readest** (KOReader sync) have no Readium locator. Then
+  `progression(serverID:)` returns nil while `RemoteBook.progress.totalProgression` is above 0:
+  open the book at that fraction (`publication.locate(progression:)`) instead of the start.
 - Errors are `BooksServerError` with user-facing descriptions. `.notSignedIn` means show sign-in.
 - `Book.server` is new and optional, so existing code and saved data are unaffected.
 - Wiring in `AppEnvironment.swift` (shared): I haven't touched it. Add the client there when the
