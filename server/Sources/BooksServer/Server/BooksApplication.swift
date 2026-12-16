@@ -31,6 +31,8 @@ public enum BooksApplication {
         let router = Router(context: BooksContext.self)
         router.add(middleware: LogRequestsMiddleware(.debug))
         APIRoutes.add(to: router, services: services)
+        OPDSRoutes.add(to: router, services: services)
+        KOReaderRoutes.add(to: router, services: services)
         return (router, services)
     }
 }
