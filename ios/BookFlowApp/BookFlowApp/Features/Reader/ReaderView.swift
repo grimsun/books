@@ -37,6 +37,7 @@ struct ReaderView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var model: ReaderModel?
     @State private var showContents = false
     @State private var showSettings = false
@@ -83,11 +84,15 @@ struct ReaderView: View {
         .sheet(isPresented: $showContents) {
             if let model {
                 ReaderContentsView(model: model)
+                    .preferredColorScheme(settings.appearance.colorScheme)
             }
         }
         .sheet(isPresented: $showSettings) {
             ReaderSettingsView(settings: settings, format: document.format)
-                .presentationDetents([.medium])
+                .preferredColorScheme(settings.appearance.colorScheme)
+                // Half height on iPhone; on iPad a form sheet that fits every option.
+                .presentationDetents(horizontalSizeClass == .regular ? [.large] : [.medium, .large])
+                .presentationSizing(.form)
         }
         // Keyboard shortcuts on the iPad keyboard.
         .background {
@@ -157,7 +162,13 @@ final class ReaderModel {
         } else if publication.conforms(to: .epub) {
             navigator = try EPUBNavigatorViewController(
                 publication: publication, initialLocation: initial,
-                config: .init(preferences: settings.epubPreferences))
+                config: .init(preferences: settings.epubPreferences,
+                              // Room for the title bar and progress scrubber, so the chrome never
+                              // covers text. Readium uses the larger of these and the safe area.
+                              contentInset: [
+                                  .compact: (top: 56, bottom: 72),
+                                  .regular: (top: 92, bottom: 104),
+                              ]))
         } else {
             throw ReadiumOpener.OpenError.open("Only EPUB and PDF are supported.")
         }
