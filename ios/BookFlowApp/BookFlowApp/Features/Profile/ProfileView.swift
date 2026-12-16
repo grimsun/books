@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileView: View {
     let environment: AppEnvironment
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var goal: ReadingGoal?
     @State private var profile = UserPreferenceProfile.empty
 
@@ -13,18 +14,17 @@ struct ProfileView: View {
                 preferencesCard
                 settingsCard
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 14)
             .padding(.top, 12)
             .padding(.bottom, 28)
         }
         .bookflowPageBackground()
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
+        // Runs each time Profile appears, so a book just finished counts right away.
         .task {
-            if goal == nil {
-                goal = try? await environment.goalsRepository.fetchCurrentGoal()
-                profile = (try? await environment.profileRepository.fetchPreferences()) ?? .empty
-            }
+            goal = try? await environment.goalsRepository.fetchCurrentGoal()
+            profile = (try? await environment.profileRepository.fetchPreferences()) ?? .empty
         }
     }
 
@@ -35,8 +35,15 @@ struct ProfileView: View {
                     Text("\(goal.booksCompleted) of \(goal.booksTarget) books")
                         .font(.system(size: 26, weight: .bold, design: .rounded))
 
-                    ProgressView(value: Double(goal.booksCompleted), total: Double(goal.booksTarget))
+                    ProgressView(value: Double(min(goal.booksCompleted, goal.booksTarget)), total: Double(goal.booksTarget))
                         .tint(Color.bookflowGreen)
+
+                    Stepper(value: targetBinding(for: goal), in: 1...365) {
+                        Text("Yearly goal: \(goal.booksTarget) books")
+                            .font(.system(size: 15, weight: .medium, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("profile-goal-stepper")
                 }
             } else {
                 Text("No goal set")
@@ -44,6 +51,20 @@ struct ProfileView: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func targetBinding(for goal: ReadingGoal) -> Binding<Int> {
+        Binding(
+            get: { goal.booksTarget },
+            set: { newTarget in
+                self.goal?.booksTarget = newTarget
+                Task {
+                    if let updated = try? await environment.goalsRepository.updateTarget(newTarget) {
+                        self.goal = updated
+                    }
+                }
+            }
+        )
     }
 
     private var preferencesCard: some View {
