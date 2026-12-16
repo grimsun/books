@@ -152,12 +152,11 @@ enum OPDSRoutes {
     static func publication(_ book: Book) -> Publication {
         let metadata = book.metadata
         var links = [Link(rel: "self", href: "/opds/v2/publications/\(book.id)", type: publicationType)]
-        if book.format != .pdf {
+        // The original first: readers that open it natively (KOReader, Readest) then sync by the library file's hash.
+        links.append(Link(rel: "http://opds-spec.org/acquisition", href: "/api/v1/books/\(book.id)/file", type: book.format.mediaType))
+        if book.format.isFictionBook {
             links.append(Link(rel: "http://opds-spec.org/acquisition", href: "/api/v1/books/\(book.id)/file/epub",
                               type: "application/epub+zip"))
-        }
-        if book.format != .epub {
-            links.append(Link(rel: "http://opds-spec.org/acquisition", href: "/api/v1/books/\(book.id)/file", type: book.format.mediaType))
         }
         links.append(Link(rel: progressionRel, href: "/api/v1/books/\(book.id)/progression",
                           type: "application/vnd.readium.progression+json"))

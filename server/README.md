@@ -8,6 +8,7 @@ other readers.
 - **FB2 → EPUB** conversion on the fly, so Readium-based readers can open FictionBook files
 - Covers from EPUB and FB2 files, and from the first page of PDFs when Poppler is installed
 - **OPDS 2.0** catalog at `/opds/v2/catalog` (HTTP Basic), with acquisition and progression links
+- **OPDS 1.2** (Atom) at `/opds/v1.2/catalog`, for KOReader's catalog browser
 - **KOReader sync** at `/koreader` for KOReader and Readest. Use your books-server username and
   password. When the document is a library book, its percentage also updates the app's progress.
 

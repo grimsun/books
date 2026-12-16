@@ -35,7 +35,7 @@ import Testing
                 #expect(((meta?["belongsTo"] as? [String: Any])?["series"] as? [[String: Any]])?.first?["name"] as? String == "Сбербанк")
                 let links = fb2["links"] as? [[String: Any]] ?? []
                 let acquisitions = links.filter { $0["rel"] as? String == "http://opds-spec.org/acquisition" }
-                #expect(acquisitions.compactMap { $0["type"] as? String } == ["application/epub+zip", "application/x-fictionbook+xml"])
+                #expect(acquisitions.compactMap { $0["type"] as? String } == ["application/x-fictionbook+xml", "application/epub+zip"])
                 #expect(links.contains { $0["rel"] as? String == "http://www.cantook.com/api/progression" })
                 #expect(((fb2["images"] as? [[String: Any]])?.first?["href"] as? String)?.hasSuffix("/thumbnail") == true)
             }
@@ -46,6 +46,45 @@ import Testing
                 #expect(links.first { $0["rel"] as? String == "self" }?["href"] as? String == "/opds/v2/search?query=dune")
             }
         }
+    }
+}
+
+@Suite struct OPDS1Tests {
+    let auth: HTTPFields = [.authorization: TestServer.basic]
+
+    @Test func atomFeedsAreWellFormedAndListOriginalsFirst() async throws {
+        let server = try await TestServer.make()
+        try await server.test { client in
+            try await client.execute(uri: "/opds/v1.2/catalog", method: .get, headers: auth) { response in
+                #expect(response.status == .ok)
+                #expect(response.headers[.contentType]?.contains("kind=navigation") == true)
+                let feed = try XMLTree.parse(Data(buffer: response.body))
+                #expect(feed.name == "feed")
+                #expect(feed.children("entry").map { $0.child("title")?.text } == ["Recently added", "Continue reading", "All books"])
+                #expect(feed.children("link").contains { $0.attribute("rel") == "search" })
+            }
+            try await client.execute(uri: "/opds/v1.2/books", method: .get, headers: auth) { response in
+                #expect(response.headers[.contentType]?.contains("kind=acquisition") == true)
+                let feed = try XMLTree.parse(Data(buffer: response.body))
+                #expect(feed.child("totalResults")?.text == "3")
+                let entry = try #require(feed.children("entry").first { $0.child("title")?.text == "Гении и аутсайдеры" })
+                #expect(entry.child("author")?.child("name")?.text == "Малкольм Гладуэлл")
+                let acquisitions = entry.children("link").filter { $0.attribute("rel") == "http://opds-spec.org/acquisition" }
+                #expect(acquisitions.compactMap { $0.attribute("type") } == ["application/x-fictionbook+xml", "application/epub+zip"])
+                #expect(entry.children("link").contains { $0.attribute("rel") == "http://opds-spec.org/image/thumbnail" })
+            }
+            try await client.execute(uri: "/opds/v1.2/search?q=%D0%B3%D0%B5%D0%BD%D0%B8%D0%B8", method: .get, headers: auth) { response in
+                let feed = try XMLTree.parse(Data(buffer: response.body))
+                #expect(feed.children("entry").count == 1)
+            }
+            try await client.execute(uri: "/opds/v1.2/search.xml", method: .get, headers: auth) { response in
+                #expect(response.text.contains("template=\"/opds/v1.2/search?q={searchTerms}\""))
+            }
+        }
+    }
+
+    @Test func controlCharactersInMetadataAreDropped() {
+        #expect(OPDS1Routes.xml("Title\u{01}\u{0B} & <more>") == "Title &amp; &lt;more&gt;")
     }
 }
 
