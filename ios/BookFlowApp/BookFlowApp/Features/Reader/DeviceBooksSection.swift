@@ -8,7 +8,7 @@ struct DeviceBooksSection: View {
     let layout: Layout
     @Environment(ReaderLibrary.self) private var library
     @Environment(ReaderSettings.self) private var settings
-    @State private var openBook: ReadableBook?
+    @State private var openBook: ReaderDocument?
     @State private var showImporter = false
 
     var body: some View {
@@ -59,14 +59,16 @@ struct DeviceBooksSection: View {
             }
         }
         .fullScreenCover(item: $openBook) { book in
-            ReaderView(book: book, library: library, settings: settings)
+            ReaderView(document: book, settings: settings)
         }
     }
 
     private var tiles: some View {
         ForEach(library.recentBooks) { book in
             Button {
-                openBook = library.book(id: book.id)
+                if let current = library.book(id: book.id) {
+                    openBook = .device(current, library: library)
+                }
             } label: {
                 DeviceBookTile(book: book, coverURL: library.coverURL(for: book))
             }

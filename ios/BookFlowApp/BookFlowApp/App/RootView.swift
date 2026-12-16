@@ -4,6 +4,7 @@ struct RootView: View {
     @State private var environment = AppEnvironment.app()
     @State private var readerLibrary = ReaderLibrary.app()
     @State private var readerSettings = ReaderSettings()
+    @State private var server = ServerSession.app()
 
     var body: some View {
         Group {
@@ -18,6 +19,7 @@ struct RootView: View {
         .tint(Color.bookflowGreen)
         .environment(readerLibrary)
         .environment(readerSettings)
+        .environment(server)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             CoverImagePipeline.shared.discardDecodedImages()
         }

@@ -30,8 +30,12 @@ If you need a change in the other side's files, write it under "Requests" instea
   `CoverRequestHeaders` change compile cleanly.
 - Blocked: Xcode updated itself to 27.3 and needs its first-launch components (admin password), so
   nothing can run in a simulator until Vlad opens Xcode once. Reader is compiled but not yet run.
-- Next: run and fix the reader; Settings screen (server sign-in) and wiring `BooksServerClient` in
-  `AppEnvironment.swift`; server books in Library with download + open + progression sync.
+- Server UI in `Features/Server/` (compiled, not yet run): `ServerSession` (owns a `BooksServerClient`
+  with `KeychainSessionStore`; injected through the SwiftUI environment in `RootView`, so I did **not**
+  touch `AppEnvironment.swift`), Profile > Home library sign-in form, and a "Home library" grid in
+  Library. Tap a book: download to Application Support (no backup), take the newer of local vs server
+  progression, read; positions are saved locally and PUT to the server (409 = keep the server's).
+- Next: run everything in the simulators once Xcode is set up, then fix what breaks.
 - Readium note: in 3.11 `Locator.jsonString` is a throwing **method**: `try locator.jsonString()`.
 
 ## Requests to the c1mm02 session
