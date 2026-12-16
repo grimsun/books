@@ -162,13 +162,7 @@ final class ReaderModel {
         } else if publication.conforms(to: .epub) {
             navigator = try EPUBNavigatorViewController(
                 publication: publication, initialLocation: initial,
-                config: .init(preferences: settings.epubPreferences,
-                              // Room for the title bar and progress scrubber, so the chrome never
-                              // covers text. Readium uses the larger of these and the safe area.
-                              contentInset: [
-                                  .compact: (top: 56, bottom: 72),
-                                  .regular: (top: 92, bottom: 104),
-                              ]))
+                config: .init(preferences: settings.epubPreferences))
         } else {
             throw ReadiumOpener.OpenError.open("Only EPUB and PDF are supported.")
         }
@@ -294,6 +288,20 @@ private final class NavigatorEvents: EPUBNavigatorDelegate, PDFNavigatorDelegate
     }
 
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
+
+    /// Reflowable EPUB text starts below the title bar and ends above the progress scrubber, so the
+    /// chrome never covers it. The window's safe area (notch, home indicator) comes on top of that.
+    /// PDFs and fixed-layout EPUBs keep Readium's own insets.
+    func navigatorContentInset(_ navigator: VisualNavigator) -> UIEdgeInsets? {
+        guard let epub = navigator as? EPUBNavigatorViewController,
+              epub.publication.metadata.layout != .fixed else { return nil }
+        let safeArea = epub.view.window?.safeAreaInsets ?? .zero
+        let compactHeight = epub.traitCollection.verticalSizeClass == .compact
+        return UIEdgeInsets(top: safeArea.top + (compactHeight ? 52 : 64),
+                            left: safeArea.left,
+                            bottom: safeArea.bottom + (compactHeight ? 64 : 84),
+                            right: safeArea.right)
+    }
 }
 
 // MARK: - UIKit host
