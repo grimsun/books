@@ -32,6 +32,7 @@ public enum BooksApplication {
         router.add(middleware: LogRequestsMiddleware(.debug))
         APIRoutes.add(to: router, services: services)
         OPDSRoutes.add(to: router, services: services)
+        OPDS1Routes.add(to: router, services: services)
         KOReaderRoutes.add(to: router, services: services)
         return (router, services)
     }
