@@ -1,0 +1,49 @@
+# Books server
+
+A small home server for Bookflow. It serves a folder of books (EPUB, FB2, PDF) to the app and to
+other readers.
+
+- **Komga-shaped REST API** (`/api/v1/books`, …) for the app
+- **OPDS Progression**: Readium Locators at `/api/v1/books/{id}/progression`
+- **FB2 → EPUB** conversion on the fly, so Readium-based readers can open FictionBook files
+- Covers from EPUB and FB2 files, and from the first page of PDFs when Poppler is installed
+- OPDS 2.0 and KOReader sync: next
+
+The library folders are read only. The server keeps its database and caches in `BOOKS_DATA`.
+
+## Build and test
+
+No Swift on the host? Everything runs in the official Swift container:
+
+```sh
+scripts/server-swift.sh test
+scripts/server-swift.sh build -c release
+```
+
+## Run
+
+```sh
+BOOKS_DATA=./data BOOKS_LIBRARIES="Books=/mnt/wd-public/Books" books-server add-user vlad --admin
+BOOKS_DATA=./data BOOKS_LIBRARIES="Books=/mnt/wd-public/Books" books-server        # port 7080
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BOOKS_DATA` | `./data` | Database and caches (writable) |
+| `BOOKS_LIBRARIES` | — | `Name=/path;Other=/path` |
+| `BOOKS_HOST`, `BOOKS_PORT` | `0.0.0.0`, `7080` | Where to listen |
+| `BOOKS_SCAN_MINUTES` | `15` | Rescan interval; `0` scans only at start-up |
+
+`books-server set-password NAME` changes a password and signs that user out everywhere.
+`books-server scan` scans once and prints what changed.
+
+The API contract the app uses is in [`../NOTES-SESSIONS.md`](../NOTES-SESSIONS.md).
+
+## Design notes
+
+- Book IDs come from the library and relative path. A renamed or moved file is recognised by its
+  KOReader hash and keeps its ID, so reading positions survive.
+- A library folder that looks empty (an unmounted share) never removes books.
+- HTTP Basic works everywhere (for OPDS readers). The app signs in once with
+  `POST /api/v1/sessions` and then sends `X-Auth-Token`. A verified Basic header is cached for five
+  minutes, so a grid of covers doesn't pay for bcrypt on every image.
