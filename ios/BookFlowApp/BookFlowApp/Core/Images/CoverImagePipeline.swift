@@ -154,7 +154,7 @@ actor CoverImagePipeline {
                 #if DEBUG
                 await NetworkDiagnostics.shared.recordRequest()
                 #endif
-                let (data, response) = try await session.data(from: url)
+                let (data, response) = try await session.data(for: CoverRequestHeaders.shared.request(for: url))
                 guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { return nil }
                 return data
             } catch { return nil }
