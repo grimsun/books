@@ -59,6 +59,23 @@ struct ProfileView: View {
     private var settingsCard: some View {
         profileCard(title: "App") {
             NavigationLink {
+                ServerSettingsView()
+            } label: {
+                HStack {
+                    Text("Home library")
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("profile-home-library")
+
+            NavigationLink {
                 SettingsView(session: environment.session)
             } label: {
                 HStack {

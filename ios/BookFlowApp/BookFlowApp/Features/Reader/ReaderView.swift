@@ -4,10 +4,32 @@ import ReadiumShared
 import SwiftUI
 import UIKit
 
+/// What the reader needs to open a book, wherever it came from (a device file or the home server).
+struct ReaderDocument: Identifiable {
+    let id: String
+    let title: String
+    let format: ReadableBook.Format
+    let fileURL: URL
+    /// Readium Locator JSON to start from.
+    let initialLocatorJSON: String?
+    /// Called with the Locator JSON and total progression, debounced while reading and on close.
+    let savePosition: @MainActor (String, Double?) -> Void
+    var onOpen: @MainActor () -> Void = {}
+
+    /// A book stored on the device.
+    static func device(_ book: ReadableBook, library: ReaderLibrary) -> ReaderDocument {
+        ReaderDocument(id: book.id, title: book.title, format: book.format, fileURL: library.fileURL(for: book),
+                       initialLocatorJSON: book.locatorJSON,
+                       savePosition: { json, progression in
+                           library.savePosition(bookID: book.id, locatorJSON: json, totalProgression: progression)
+                       },
+                       onOpen: { library.markOpened(bookID: book.id) })
+    }
+}
+
 /// Full-screen reader for one book: Readium's EPUB or PDF navigator under a chrome that fades away.
 struct ReaderView: View {
-    let book: ReadableBook
-    let library: ReaderLibrary
+    let document: ReaderDocument
     let settings: ReaderSettings
 
     @Environment(\.dismiss) private var dismiss
@@ -61,7 +83,7 @@ struct ReaderView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            ReaderSettingsView(settings: settings, format: book.format)
+            ReaderSettingsView(settings: settings, format: document.format)
                 .presentationDetents([.medium])
         }
         // Keyboard shortcuts on the iPad keyboard.
@@ -78,8 +100,8 @@ struct ReaderView: View {
     private func open() async {
         guard model == nil else { return }
         do {
-            model = try await ReaderModel.open(book: book, library: library, settings: settings)
-            library.markOpened(bookID: book.id)
+            model = try await ReaderModel.open(document: document, settings: settings)
+            document.onOpen()
         } catch {
             loadError = error.localizedDescription
         }
@@ -97,10 +119,9 @@ struct ReaderView: View {
 @Observable
 @MainActor
 final class ReaderModel {
-    let book: ReadableBook
+    let book: ReaderDocument
     let publication: Publication
     @ObservationIgnored let navigator: any VisualNavigator & UIViewController
-    @ObservationIgnored private let library: ReaderLibrary
     @ObservationIgnored private let settings: ReaderSettings
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var pendingLocator: Locator?
@@ -119,9 +140,9 @@ final class ReaderModel {
         let depth: Int
     }
 
-    static func open(book: ReadableBook, library: ReaderLibrary, settings: ReaderSettings) async throws -> ReaderModel {
-        let publication = try await ReadiumOpener.shared.open(library.fileURL(for: book))
-        let initial = book.locatorJSON.flatMap { try? Locator(jsonString: $0) }
+    static func open(document: ReaderDocument, settings: ReaderSettings) async throws -> ReaderModel {
+        let publication = try await ReadiumOpener.shared.open(document.fileURL)
+        let initial = document.initialLocatorJSON.flatMap { try? Locator(jsonString: $0) }
         let navigator: any VisualNavigator & UIViewController
         if publication.conforms(to: .pdf) {
             navigator = try PDFNavigatorViewController(
@@ -134,17 +155,16 @@ final class ReaderModel {
         } else {
             throw ReadiumOpener.OpenError.open("Only EPUB and PDF are supported.")
         }
-        let model = ReaderModel(book: book, publication: publication, navigator: navigator, library: library, settings: settings)
+        let model = ReaderModel(book: document, publication: publication, navigator: navigator, settings: settings)
         await model.loadContents()
         return model
     }
 
-    private init(book: ReadableBook, publication: Publication, navigator: any VisualNavigator & UIViewController,
-                 library: ReaderLibrary, settings: ReaderSettings) {
+    private init(book: ReaderDocument, publication: Publication, navigator: any VisualNavigator & UIViewController,
+                 settings: ReaderSettings) {
         self.book = book
         self.publication = publication
         self.navigator = navigator
-        self.library = library
         self.settings = settings
         locator = navigator.currentLocation
         directionalAdapter = DirectionalNavigationAdapter(animatedTransition: true)
@@ -205,8 +225,8 @@ final class ReaderModel {
         saveTask?.cancel()
         guard let locator = pendingLocator ?? locator else { return }
         pendingLocator = nil
-        library.savePosition(bookID: book.id, locatorJSON: (try? locator.jsonString()) ?? "{}",
-                             totalProgression: locator.locations.totalProgression)
+        guard let json = try? locator.jsonString() else { return }
+        book.savePosition(json, locator.locations.totalProgression)
     }
 
     func close() {

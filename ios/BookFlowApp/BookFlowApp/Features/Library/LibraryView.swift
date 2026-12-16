@@ -33,6 +33,11 @@ struct LibraryView: View {
         let library = environment.library
         let visibleItems = library.items(on: selectedShelf)
         return List {
+            ServerBooksSection(layout: .rail)
+            .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 18, trailing: 14))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+
             DeviceBooksSection(layout: .rail)
             .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 18, trailing: 14))
             .listRowSeparator(.hidden)
@@ -83,6 +88,8 @@ private struct LibraryGrid: View {
         let visibleItems = library.items(on: selectedShelf)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                ServerBooksSection(layout: .grid)
+
                 DeviceBooksSection(layout: .grid)
 
                 Text("Tracked books")
