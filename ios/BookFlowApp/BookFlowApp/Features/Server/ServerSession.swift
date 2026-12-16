@@ -152,6 +152,9 @@ final class ServerSession {
         let local = localPosition(serverID: serverID)
         // Offline is fine: read from the local position.
         let server = try? await client.progression(serverID: serverID)
+        // The list may be older than a KOReader sync, so ask for this book's progress again.
+        let remote = (try? await client.book(serverID: serverID)) ?? remote
+        if let index = books.firstIndex(where: { $0.serverID == serverID }) { books[index] = remote }
         var start: String?
         var fraction: Double?
         if let server, server.modified > (local?.modified ?? .distantPast) {

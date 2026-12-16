@@ -42,6 +42,8 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await environment.library.load()
+            // Open Library picks seeded by the profile and the library; the seed shelf stays on failure.
+            await environment.homeFeed.refreshRecommendations(from: environment.recommendationsRepository)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             // Posted at midnight and on time zone changes, so "today" moves while the app stays open.
