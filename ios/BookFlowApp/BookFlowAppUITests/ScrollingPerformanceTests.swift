@@ -41,7 +41,7 @@ final class ScrollingPerformanceTests: XCTestCase {
         app.launchEnvironment["BOOKFLOW_LARGE_LIBRARY"] = "1"
         app.launch()
         app.buttons["Continue"].tap()
-        app.tabBars.buttons["Library"].tap()
+        app.tabButton("Library").tap()
         XCTAssertTrue(app.buttons["library-book-stress-0"].waitForExistence(timeout: 5))
         let options = XCTMeasureOptions()
         options.iterationCount = 3

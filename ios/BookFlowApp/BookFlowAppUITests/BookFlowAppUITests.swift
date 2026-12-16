@@ -33,8 +33,8 @@ final class BookFlowAppUITests: XCTestCase {
 
         app.buttons["Fantasy"].tap()
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 5))
+        app.tabButton("Library").tap()
         app.buttons["Reading"].firstMatch.tap()
         let book = app.buttons["library-book-book_left_hand"]
         XCTAssertTrue(book.waitForExistence(timeout: 5))
@@ -43,26 +43,28 @@ final class BookFlowAppUITests: XCTestCase {
         let progress = app.textFields["readingProgress"]
         progress.tap()
         progress.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "150")
+        // Close the number pad first: on iPad its popover covers the button.
+        app.closeNumberPad()
         app.buttons["Update Progress"].tap()
         XCTAssertTrue(app.staticTexts["Progress updated"].waitForExistence(timeout: 3))
-        app.navigationBars.buttons.firstMatch.tap()
+        app.goBack()
         XCTAssertTrue(app.staticTexts["Page 150"].waitForExistence(timeout: 3))
 
-        app.tabBars.buttons["Profile"].tap()
+        app.tabButton("Profile").tap()
         app.buttons["Settings"].tap()
         let rhythm = app.switches["showReadingRhythm"]
         XCTAssertTrue(rhythm.waitForExistence(timeout: 3), app.debugDescription)
-        rhythm.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        rhythm.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0)).tap()
         XCTAssertTrue(NSPredicate(format: "value == '0'").evaluate(with: rhythm))
 
         app.terminate()
         app.launchEnvironment["BOOKFLOW_RESET_TEST_DATA"] = "0"
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 5))
+        app.tabButton("Library").tap()
         app.buttons["library-book-book_left_hand"].tap()
         XCTAssertEqual(app.textFields["readingProgress"].value as? String, "150")
-        app.tabBars.buttons["Profile"].tap()
+        app.tabButton("Profile").tap()
         app.buttons["Settings"].tap()
         XCTAssertEqual(app.switches["showReadingRhythm"].value as? String, "0")
     }
@@ -75,7 +77,7 @@ final class BookFlowAppUITests: XCTestCase {
         app.launchEnvironment["BOOKFLOW_RESET_TEST_DATA"] = "1"
         app.launch()
         app.buttons["Continue"].tap()
-        app.tabBars.buttons["Library"].tap()
+        app.tabButton("Library").tap()
         let book = app.buttons["library-book-book_left_hand"]
         XCTAssertTrue(book.waitForExistence(timeout: 5))
         book.tap()
@@ -87,12 +89,12 @@ final class BookFlowAppUITests: XCTestCase {
         let progress = app.textFields["readingProgress"]
         progress.tap()
         progress.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "200")
-        app.buttons["Done"].tap()
+        app.closeNumberPad()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
 
-        app.tabBars.buttons["Home"].tap()
-        app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(progress.waitForExistence(timeout: 3))
+        app.tabButton("Home").tap()
+        app.tabButton("Library").tap()
+        XCTAssertTrue(progress.waitForExistence(timeout: 3), app.debugDescription)
         XCTAssertEqual(progress.value as? String, "200")
     }
 
@@ -104,7 +106,7 @@ final class BookFlowAppUITests: XCTestCase {
         app.launchEnvironment["BOOKFLOW_RESET_TEST_DATA"] = "1"
         app.launch()
         app.buttons["Continue"].tap()
-        app.tabBars.buttons["Search"].tap()
+        app.tabButton("Search").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -114,7 +116,7 @@ final class BookFlowAppUITests: XCTestCase {
         result.tap()
         app.buttons["Save to Library"].tap()
         XCTAssertTrue(app.staticTexts["Saved to Want to Read"].waitForExistence(timeout: 3))
-        app.tabBars.buttons["Library"].tap()
+        app.tabButton("Library").tap()
         XCTAssertTrue(app.buttons["library-book-book_life_of_pi"].waitForExistence(timeout: 3))
     }
 }
