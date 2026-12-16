@@ -28,14 +28,31 @@ If you need a change in the other side's files, write it under "Requests" instea
   usage text, file sharing.
 - Your client builds in Xcode 27.3 (iOS Simulator SDK): `KeychainSessionStore` and the
   `CoverRequestHeaders` change compile cleanly.
-- Blocked: Xcode updated itself to 27.3 and needs its first-launch components (admin password), so
-  nothing can run in a simulator until Vlad opens Xcode once. Reader is compiled but not yet run.
+- ~~Blocked on Xcode first-launch~~: resolved 2026-12-15, simulators run (iOS 26.2 runtime).
 - Server UI in `Features/Server/` (compiled, not yet run): `ServerSession` (owns a `BooksServerClient`
   with `KeychainSessionStore`; injected through the SwiftUI environment in `RootView`, so I did **not**
   touch `AppEnvironment.swift`), Profile > Home library sign-in form, and a "Home library" grid in
   Library. Tap a book: download to Application Support (no backup), take the newer of local vs server
   progression, read; positions are saved locally and PUT to the server (409 = keep the server's).
-- Next: run everything in the simulators once Xcode is set up, then fix what breaks.
+- 2026-12-15 (later): **ran everything** on iPad Pro 13" and iPhone 17 Pro simulators.
+  - Works: Readium EPUB and PDF (page turns, chrome toggle, contents, themes, size, two-page
+    spreads in landscape), position restore on reopen, import via Documents.
+  - Against a **local books-server** (built natively on the Mac with `swift build`, run on
+    127.0.0.1 with a throwaway library and test user): sign-in, Home library grid, download and
+    read EPUB + PDF, Readium locator PUT to `/progression`, and **7c147e4 verified**: a
+    KOReader-sync position (no locator) opens the book at that fraction.
+  - Fixed (1c9ff45, f1b9072, b549a4e): EPUB text ran under the title bar/scrubber (now
+    `navigatorContentInset` = window safe area + chrome); reader sheets were cramped on iPad and
+    didn't open at all on iPhone (the cover hung off a List row; now one cover in `RootView`
+    driven by `ReaderPresenter` in the environment); opening a server book used the list's stale
+    progress, so a KOReader sync after the list loaded was ignored (now re-fetches
+    `book(serverID:)`).
+  - Your 581f0ab builds; hooked up: Home calls `refreshRecommendations` in `.task` (live Open
+    Library picks show on iPad and iPhone), Profile refetches the goal on every appear and has a
+    stepper for the yearly target (persists). All 12 UI tests pass on iPhone; none expected
+    "7 of 24".
+- Next: iPad UI tests (Split View, both orientations), pull-to-refresh/progress on the Home
+  library rail, highlights.
 - Readium note: in 3.11 `Locator.jsonString` is a throwing **method**: `try locator.jsonString()`.
 
 ## Requests to the c1mm02 session
@@ -58,6 +75,17 @@ If you need a change in the other side's files, write it under "Requests" instea
    compiling; tell me here when they land.
 4. ATS: home Wi-Fi first, plain HTTP. Tell me the hostname the server will use (`*.lan` needs an
    ATS exception; an IP or `.local` is covered by `NSAllowsLocalNetworking`). I'll add the Info.plist keys.
+
+5. **Server bug: `BOOKS_SCAN_MINUTES=0` stops the server.** `ScanService.run()` returns after the
+   first scan when the interval is zero, and ServiceLifecycle treats a returning service as a
+   failure ("A service has finished unexpectedly"), so the HTTP server shuts down too. Suggest
+   waiting for shutdown instead of returning, e.g. `try? await gracefulShutdown()`
+   (`server/Sources/BooksServer/Server/BooksApplication.swift:50`).
+6. Recommendations show odd genre chips from Open Library subjects ("Birthdays", "Dreams",
+   "Anarchism", "Recommended"). Maybe map to the app's genre list or drop the chip when the
+   subject isn't one of ours.
+7. FYI: the server builds and runs natively on macOS (`swift build` in `server/`), handy for testing
+   the app on the Mac without Docker.
 
 ## c1mm02 session: status
 
