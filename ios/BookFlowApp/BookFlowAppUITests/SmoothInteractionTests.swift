@@ -140,7 +140,7 @@ final class SmoothInteractionTests: XCTestCase {
     }
 
     private func selectTab(_ title: String, in app: XCUIApplication) {
-        let tab = app.tabBars.buttons[title]
+        let tab = app.tabButton(title)
         XCTAssertTrue(tab.waitForExistence(timeout: 3))
         tab.tap()
         XCTAssertTrue(tab.isSelected, "The \(title) tab must finish switching before checking retained state.")

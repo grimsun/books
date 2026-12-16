@@ -144,9 +144,15 @@ private struct LibraryGridTile: View {
             }
             .multilineTextAlignment(.leading)
 
-            if let fraction = item.progress?.fraction(pageCount: item.book.pageCount) {
-                ProgressView(value: fraction)
-                    .tint(Color.bookflowGreen)
+            if let progress = item.progress,
+               let fraction = progress.fraction(pageCount: item.book.pageCount) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ProgressView(value: fraction)
+                        .tint(Color.bookflowGreen)
+                    Text(progress.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 Text(item.shelf.title)
                     .font(.caption.weight(.semibold))
