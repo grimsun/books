@@ -67,11 +67,7 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
         if authors.isEmpty {
             authors = try await fetchAuthors(for: work.authors)
         }
-        let genres = work.subjects.map { subjects in
-            subjects.prefix(3).enumerated().map { index, name in
-                Genre(id: "\(workID)-genre-\(index)", name: name)
-            }
-        } ?? cached?.genres ?? []
+        let genres = work.subjects.map { GenreCatalog.genres(for: $0) } ?? cached?.genres ?? []
         let book = Book(
             id: workID,
             title: work.title,
@@ -174,9 +170,7 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
     }
 
     private static func mapSearchDoc(_ doc: OpenLibrarySearchDocument) -> Book {
-        let genres = (doc.subject ?? []).prefix(3).enumerated().map { index, name in
-            Genre(id: "\(doc.key)-genre-\(index)", name: name)
-        }
+        let genres = GenreCatalog.genres(for: doc.subject ?? [])
 
         return Book(
             id: workID(doc.key) ?? doc.key,

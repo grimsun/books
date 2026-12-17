@@ -73,6 +73,9 @@ nonisolated struct ServerBookInfo: Codable, Hashable, Sendable {
     let series: String?
     let seriesIndex: Double?
     let addedAt: Date?
+    /// The server's raw subjects (EPUB subjects, FB2 genre codes); `Book.genres` holds their catalog genres.
+    /// Optional so books saved before this field still decode.
+    var tags: [String]? = nil
 
     /// The file the reader should download and open.
     var readerFile: File? {
