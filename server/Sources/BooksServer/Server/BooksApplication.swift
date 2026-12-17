@@ -47,7 +47,11 @@ struct ScanService: Service {
 
     func run() async throws {
         await scanAll()
-        guard interval > .zero else { return }
+        guard interval > .zero else {
+            // A service that returns early is a failure to ServiceLifecycle and would stop the HTTP server.
+            try? await gracefulShutdown()
+            return
+        }
         while !Task.isShuttingDownGracefully {
             do {
                 try await cancelWhenGracefulShutdown { try await Task.sleep(for: interval) }

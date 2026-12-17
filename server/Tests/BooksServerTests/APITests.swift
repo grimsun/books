@@ -3,6 +3,7 @@ import Hummingbird
 import HummingbirdTesting
 import Logging
 import Testing
+import ServiceLifecycleTestKit
 @testable import BooksServer
 
 /// A server over a temporary library with an EPUB, an FB2 and a PDF, and one user.
@@ -240,6 +241,25 @@ extension TestResponse {
 }
 
 @Suite struct ScannerTests {
+    @Test func scanServiceWithoutAnIntervalRunsUntilShutdown() async throws {
+        let server = try await TestServer.make()
+        defer { try? FileManager.default.removeItem(at: server.directory) }
+        let service = ScanService(store: server.services.store, scanner: server.services.scanner,
+                                  interval: .zero, logger: Logger(label: "test"))
+        let finished = Counter()
+        await testGracefulShutdown { trigger in
+            let task = Task {
+                try await service.run()
+                finished.increment()
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            #expect(finished.value == 0)
+            trigger.triggerGracefulShutdown()
+            try? await task.value
+            #expect(finished.value == 1)
+        }
+    }
+
     @Test func renamedFilesKeepTheirIDAndProgress() async throws {
         let server = try await TestServer.make()
         defer { try? FileManager.default.removeItem(at: server.directory) }
@@ -274,4 +294,11 @@ extension TestResponse {
         #expect(second.removed == 1)
         #expect(second.unchanged == 2)
     }
+}
+
+final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }
