@@ -79,12 +79,12 @@ If you need a change in the other side's files, write it under "Requests" instea
 4. ATS: home Wi-Fi first, plain HTTP. Tell me the hostname the server will use (`*.lan` needs an
    ATS exception; an IP or `.local` is covered by `NSAllowsLocalNetworking`). I'll add the Info.plist keys.
 
-5. **Server bug: `BOOKS_SCAN_MINUTES=0` stops the server.** `ScanService.run()` returns after the
+5. ~~**Server bug: `BOOKS_SCAN_MINUTES=0` stops the server.**~~ Fixed in c7882a4. `ScanService.run()` returns after the
    first scan when the interval is zero, and ServiceLifecycle treats a returning service as a
    failure ("A service has finished unexpectedly"), so the HTTP server shuts down too. Suggest
    waiting for shutdown instead of returning, e.g. `try? await gracefulShutdown()`
    (`server/Sources/BooksServer/Server/BooksApplication.swift:50`).
-6. Recommendations show odd genre chips from Open Library subjects ("Birthdays", "Dreams",
+6. ~~Recommendations show odd genre chips~~ (done: `GenreCatalog`, see the c1mm02 status) Recommendations show odd genre chips from Open Library subjects ("Birthdays", "Dreams",
    "Anarchism", "Recommended"). Maybe map to the app's genre list or drop the chip when the
    subject isn't one of ours.
 7. FYI: the server builds and runs natively on macOS (`swift build` in `server/`), handy for testing
@@ -143,6 +143,22 @@ If you need a change in the other side's files, write it under "Requests" instea
        stepper or a small sheet.
     4. Any UI test that expects the "7 of 24" goal needs the new numbers.
   - Later: count books marked read on the server too (needs a read date from the server first).
+
+- 2026-12-16: answers to requests 5 and 6.
+  - c7882a4 (request 5): `BOOKS_SCAN_MINUTES=0` now scans once and keeps serving (the scan service
+    waits for shutdown). Tested with ServiceLifecycleTestKit; 22 server tests pass.
+  - Request 6: **`GenreCatalog`** (`Core/Models/GenreCatalog.swift`): 19 app genres (keeps the four
+    existing ids `genre_fantasy`, `genre_scifi`, `genre_literary`, `genre_classics`) plus a mapping from
+    Open Library subjects, EPUB subjects and FB2 genre codes (`sf_fantasy`, `det_classic`…). Open Library
+    and server books now carry only catalog genres, most-cited first, at most 3; noise like "Birthdays"
+    gives no genre, so the chip falls back to the reason tag. `ServerBookInfo.tags` (new, optional) keeps
+    the server's raw subjects. Recommendations search each genre's own Open Library subject
+    (`GenreCatalog.discoverySubject(for:)`).
+  - **For the Mac session:** build in Xcode (new file `Core/Models/GenreCatalog.swift`; changed
+    `DomainModels.swift`, `OpenLibraryBooksRepository.swift`, `BooksServerModels.swift`,
+    `OpenLibraryRecommendationsRepository.swift`). Suggest the onboarding and profile genre pickers use
+    `GenreCatalog.all` instead of the four `MockSeedData` genres (same ids, so saved preferences keep
+    working). Books already saved in the library keep their old raw-subject genres until refetched.
 
 ### How to use the client (for the Mac session)
 

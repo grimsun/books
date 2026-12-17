@@ -184,7 +184,7 @@ nonisolated struct ServerBookDTO: Decodable, Sendable {
             title: metadata.title,
             subtitle: metadata.subtitle,
             authors: metadata.authors.filter { ($0.role ?? "writer") == "writer" }.map { Author(id: "name:" + $0.name, name: $0.name) },
-            genres: (metadata.tags ?? []).map { Genre(id: "tag:" + $0, name: $0) },
+            genres: GenreCatalog.genres(for: metadata.tags ?? []),
             description: metadata.summary,
             coverURL: coverURL,
             pageCount: media.pagesCount,
@@ -194,7 +194,8 @@ nonisolated struct ServerBookDTO: Decodable, Sendable {
             server: ServerBookInfo(
                 serverID: id, mediaProfile: ServerBookInfo.MediaProfile(rawValue: media.mediaProfile) ?? .epub,
                 mediaType: media.mediaType, sizeBytes: sizeBytes, files: files, language: metadata.language,
-                series: metadata.series, seriesIndex: metadata.seriesIndex, addedAt: created))
+                series: metadata.series, seriesIndex: metadata.seriesIndex, addedAt: created,
+                tags: metadata.tags ?? []))
         return RemoteBook(book: book, progress: readProgress)
     }
 }

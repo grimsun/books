@@ -125,7 +125,7 @@ final class OpenLibraryRecommendationsRepository: RecommendationsRepository {
             sources.append(Source(query: .author(key: author.id, name: author.name), reason: "More from \(author.name)", weight: 1.1))
         }
         for genre in preferences.favoriteGenres.prefix(3) {
-            sources.append(Source(query: .subject(genre.name), reason: "Popular in \(genre.name)", weight: 1.0))
+            sources.append(Source(query: .subject(GenreCatalog.discoverySubject(for: genre)), reason: "Popular in \(genre.name)", weight: 1.0))
         }
         // Authors of what's being read or was enjoyed, most recently added first.
         let read = library.filter { $0.shelf == .reading || ($0.shelf == .finished && ($0.personalRating ?? 5) >= 4) }
