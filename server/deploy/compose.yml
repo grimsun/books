@@ -1,9 +1,10 @@
-# Example for c1mm02 (not deployed). Libraries are mounted read-only.
-#   docker compose run --rm -e BOOKS_PASSWORD=… books add-user vlad --admin
+# Deployed on c1mm02 as /srv/mainframe/books-server/compose.yml (source: ~/Dev/books/server). Library mounted read-only.
+#   Rebuild after pulling: docker compose build && docker compose up -d
+#   Users: docker compose exec books books-server add-user NAME [--admin]   (password on stdin)
 services:
   books:
     build:
-      context: ..
+      context: /home/vlad/Dev/books/server
       dockerfile: Dockerfile
     image: books-server:local
     container_name: books-server

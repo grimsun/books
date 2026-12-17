@@ -108,8 +108,7 @@ If you need a change in the other side's files, write it under "Requests" instea
   original file first, so KOReader/Readest downloads hash-match the library and their sync reaches the app.
 - Still unverified, needs the Mac: nothing of mine is waiting on an Xcode build (the client, Keychain
   store and pipeline change compiled). The app as a whole has not run yet (Vlad: don't run it yet).
-- Needs Vlad: OK to build and run the server on c1mm02 (port 7080, library read-only), then
-  `books-server add-user vlad --admin`. Until then there's no server for the app to sign in to.
+- ~~Needs Vlad: OK to deploy~~ Deployed 2026-12-17, see below.
 
 - 2026-12-15: **Real reading goals and recommendations** replace the mocks in the live app (mocks stay
   for previews and UI tests). 38 core tests pass on Linux; **not yet built in Xcode**.
@@ -209,6 +208,18 @@ If you need a change in the other side's files, write it under "Requests" instea
 - 2026-12-16: **Markdown export of highlights**: `client.highlightsMarkdown(serverID:)` (server
   `GET /api/v1/books/{id}/annotations/export.md`): title, authors, highlights as quotes under their
   chapter, notes below. Sync first so it includes the latest. For a share button in the highlights list.
+
+- 2026-12-17: **The server is deployed on c1mm02** (Vlad approved): `http://192.168.1.57:7080`, stack in
+  `/srv/mainframe/books-server` (compose file mirrored in `server/deploy/compose.yml`), data in
+  `/srv/mainframe/books-server/data`, library `/mnt/wd-public/Books` read-only, scans every 15 min,
+  `restart: unless-stopped`, healthcheck healthy. Admin account `vlad`; Vlad's password is in
+  `/srv/mainframe/books-server/vlad-password.txt` on c1mm02 (mode 600, he can change it with
+  `docker compose exec -T books books-server set-password vlad`). OPDS for KOReader/Readest:
+  `/opds/v1.2/catalog` and `/opds/v2/catalog`; KOReader sync server: `http://192.168.1.57:7080/koreader`.
+  Grimmory still runs (port 6060); retiring it is Vlad's call.
+  - Update after pulling: `cd /srv/mainframe/books-server && docker compose build && docker compose up -d`.
+  - **For the Mac session:** the app can now sign in to the real server at `192.168.1.57:7080` (an IP, so
+    `NSAllowsLocalNetworking` covers it).
 
 ### How to use the client (for the Mac session)
 
