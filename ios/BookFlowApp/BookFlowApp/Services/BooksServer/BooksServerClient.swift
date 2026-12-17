@@ -10,6 +10,10 @@ nonisolated protocol HomeLibrary: Sendable {
     func libraries() async throws -> [ServerLibrary]
     func books(_ query: ServerBookQuery) async throws -> ServerPage<RemoteBook>
     func book(serverID: String) async throws -> RemoteBook
+    /// Authors, sorted by name; `search` matches any part of the name.
+    func authors(search: String?) async throws -> [ServerBookGroup]
+    /// Series, sorted by name.
+    func series(search: String?) async throws -> [ServerBookGroup]
     /// Nil when this book has no saved position yet.
     func progression(serverID: String) async throws -> ServerProgression?
     /// Throws `.newerProgressionOnServer` when another device saved a later position.
@@ -128,6 +132,20 @@ actor BooksServerClient: HomeLibrary {
     func book(serverID: String) async throws -> RemoteBook {
         let dto: ServerBookDTO = try await get("api/v1/books/\(Self.pathComponent(serverID))")
         return dto.remoteBook(baseURL: baseURL)
+    }
+
+    func authors(search: String?) async throws -> [ServerBookGroup] {
+        try await groups("api/v1/authors", search: search)
+    }
+
+    func series(search: String?) async throws -> [ServerBookGroup] {
+        try await groups("api/v1/series", search: search)
+    }
+
+    private func groups(_ path: String, search: String?) async throws -> [ServerBookGroup] {
+        let trimmed = search?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let dtos: [ServerBookGroupDTO] = try await get(path, query: trimmed.isEmpty ? [] : [URLQueryItem(name: "search", value: trimmed)])
+        return dtos.map { $0.group(baseURL: baseURL) }
     }
 
     func progression(serverID: String) async throws -> ServerProgression? {

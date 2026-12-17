@@ -39,6 +39,8 @@ actor MockHomeLibrary: HomeLibrary {
     func books(_ query: ServerBookQuery) async throws -> ServerPage<RemoteBook> {
         if let failure { throw failure }
         var matches = books.map(withProgress)
+        if let author = query.author { matches = matches.filter { $0.book.authors.contains { $0.name == author } } }
+        if let series = query.series { matches = matches.filter { $0.book.server?.series == series } }
         if let search = query.search?.lowercased(), !search.isEmpty {
             matches = matches.filter { $0.book.title.lowercased().contains(search) || $0.book.authorLine.lowercased().contains(search) }
         }
@@ -52,6 +54,9 @@ actor MockHomeLibrary: HomeLibrary {
         case .title: matches.sort { $0.book.title.localizedCompare($1.book.title) == .orderedAscending }
         case .added: matches.sort { ($0.book.server?.addedAt ?? .distantPast) > ($1.book.server?.addedAt ?? .distantPast) }
         case .lastRead: matches.sort { ($0.progress?.readDate ?? .distantPast) > ($1.progress?.readDate ?? .distantPast) }
+        case .seriesIndex:
+            matches.sort { ($0.book.server?.seriesIndex ?? .infinity) < ($1.book.server?.seriesIndex ?? .infinity) }
+            if !query.ascending { matches.reverse() }
         }
         if !query.ascending, query.sort == .title { matches.reverse() }
         let start = min(query.page * query.size, matches.count)
@@ -64,6 +69,24 @@ actor MockHomeLibrary: HomeLibrary {
     func book(serverID: String) async throws -> RemoteBook {
         guard let book = books.first(where: { $0.serverID == serverID }) else { throw BooksServerError.notFound }
         return withProgress(book)
+    }
+
+    func authors(search: String?) async throws -> [ServerBookGroup] {
+        groups(search: search) { $0.book.authors.map(\.name) }
+    }
+
+    func series(search: String?) async throws -> [ServerBookGroup] {
+        groups(search: search) { $0.book.server?.series.map { [$0] } ?? [] }
+    }
+
+    private func groups(search: String?, names: (RemoteBook) -> [String]) -> [ServerBookGroup] {
+        var grouped: [String: [RemoteBook]] = [:]
+        for book in books { for name in names(book) { grouped[name, default: []].append(book) } }
+        let needle = search?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        return grouped
+            .filter { needle.isEmpty || $0.key.lowercased().contains(needle) }
+            .map { ServerBookGroup(name: $0.key, bookCount: $0.value.count, coverURL: $0.value.first?.book.coverURL) }
+            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
     }
 
     func progression(serverID: String) async throws -> ServerProgression? { progressions[serverID] }

@@ -26,6 +26,12 @@ struct BooksServerLiveTests {
             print("•", remote.book.title, "—", remote.book.authorLine, "—", remote.book.server?.mediaProfile.rawValue ?? "?")
         }
 
+        let authors = try await client.authors(search: nil)
+        #expect(!authors.isEmpty)
+        if let author = authors.first {
+            #expect(try await client.books(.books(by: author.name)).totalItems == author.bookCount)
+        }
+
         let first = try #require(page.items.first(where: { $0.book.server?.mediaProfile == .epub }) ?? page.items.first)
         let detail = try await client.book(serverID: first.serverID)
         let file = try #require(detail.book.server?.readerFile)
