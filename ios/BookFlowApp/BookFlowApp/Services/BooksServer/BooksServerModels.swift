@@ -109,6 +109,19 @@ nonisolated struct ServerBookQuery: Equatable, Sendable {
     }
 }
 
+/// One pull of annotation changes. Keep `serverTime` and pass it as the next `since`.
+nonisolated struct ServerAnnotationChanges: Equatable, Sendable {
+    let annotations: [BookAnnotation]
+    let serverTime: String
+}
+
+nonisolated enum AnnotationPushResult: Equatable, Sendable {
+    /// Stored; carries what the server now has.
+    case saved(BookAnnotation)
+    /// Another device changed it later; carries the server's copy, which should replace the local one.
+    case newerOnServer(BookAnnotation)
+}
+
 nonisolated enum BooksServerError: LocalizedError, Equatable, Sendable {
     case invalidServerURL
     case notSignedIn

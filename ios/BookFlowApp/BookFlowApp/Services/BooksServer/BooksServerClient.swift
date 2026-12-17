@@ -19,6 +19,11 @@ nonisolated protocol HomeLibrary: Sendable {
     func request(for file: ServerBookInfo.File) async throws -> URLRequest
     /// Downloads a book file to `destination`, replacing an older copy.
     func download(_ file: ServerBookInfo.File, to destination: URL) async throws
+    /// Annotations on every book changed after `since` (an earlier answer's `serverTime`), deletions included;
+    /// every live annotation when `since` is nil.
+    func annotationChanges(since: String?) async throws -> ServerAnnotationChanges
+    /// Creates or replaces a live annotation, or deletes one marked `deleted`.
+    func pushAnnotation(_ annotation: BookAnnotation) async throws -> AnnotationPushResult
 }
 
 /// Talks to the books server in `server/`. Sign in once with a password; the server returns a session
@@ -190,6 +195,75 @@ actor BooksServerClient: HomeLibrary {
         if fileManager.fileExists(atPath: destination.path) { try fileManager.removeItem(at: destination) }
         try fileManager.moveItem(at: temporary, to: destination)
         #endif
+    }
+
+    // MARK: Annotations
+
+    func annotationChanges(since: String?) async throws -> ServerAnnotationChanges {
+        let query = since.map { [URLQueryItem(name: "since", value: $0)] } ?? []
+        let (data, _) = try await authorized(makeRequest("api/v1/annotations", query: query))
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = object["annotations"] as? [[String: Any]],
+              let serverTime = object["serverTime"] as? String else { throw BooksServerError.invalidResponse }
+        return ServerAnnotationChanges(annotations: items.compactMap(Self.annotation), serverTime: serverTime)
+    }
+
+    func pushAnnotation(_ annotation: BookAnnotation) async throws -> AnnotationPushResult {
+        guard let serverID = annotation.serverBookID else { throw BooksServerError.notFound }
+        let path = "api/v1/books/\(Self.pathComponent(serverID))/annotations/\(Self.pathComponent(annotation.id))"
+        let modified = annotation.modified.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        var request: URLRequest
+        if annotation.deleted {
+            request = makeRequest(path, method: "DELETE", query: [URLQueryItem(name: "modified", value: modified)])
+        } else {
+            guard let locatorJSON = annotation.locatorJSON,
+                  let locator = try? JSONSerialization.jsonObject(with: Data(locatorJSON.utf8)) as? [String: Any],
+                  locator["href"] is String else { throw BooksServerError.invalidLocator }
+            var body: [String: Any] = [
+                "locator": locator,
+                "style": annotation.style.rawValue,
+                "color": annotation.color.rawValue,
+                "created": annotation.created.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
+                "modified": modified,
+                "device": ["id": deviceID, "name": deviceName],
+            ]
+            if let note = annotation.note { body["note"] = note }
+            request = makeRequest(path, method: "PUT")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, response) = try await authorized(request, accepting: [200, 204, 409])
+        switch response.statusCode {
+        case 409:
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let newer = Self.annotation(object) else { throw BooksServerError.invalidResponse }
+            return .newerOnServer(newer)
+        case 200:
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let saved = Self.annotation(object) else { throw BooksServerError.invalidResponse }
+            return .saved(saved)
+        default:
+            return .saved(annotation)
+        }
+    }
+
+    private static func annotation(_ object: [String: Any]) -> BookAnnotation? {
+        guard let id = object["id"] as? String, let bookID = object["bookId"] as? String,
+              let created = (object["created"] as? String).flatMap(ServerJSON.parseDate),
+              let modified = (object["modified"] as? String).flatMap(ServerJSON.parseDate) else { return nil }
+        let locatorJSON = (object["locator"] as? [String: Any]).flatMap {
+            try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys])
+        }.map { String(decoding: $0, as: UTF8.self) }
+        let deleted = object["deleted"] as? Bool ?? false
+        guard deleted || locatorJSON != nil else { return nil }
+        var annotation = BookAnnotation(
+            id: id, bookID: "server:" + bookID, locatorJSON: locatorJSON ?? "",
+            style: (object["style"] as? String).flatMap(BookAnnotation.Style.init(rawValue:)) ?? .highlight,
+            color: (object["color"] as? String).flatMap(BookAnnotation.Color.init(rawValue:)) ?? .yellow,
+            note: object["note"] as? String, created: created, modified: modified, deleted: deleted,
+            deviceName: (object["device"] as? [String: Any])?["name"] as? String)
+        if deleted { annotation.locatorJSON = nil }
+        return annotation
     }
 
     // MARK: Plumbing

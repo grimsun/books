@@ -8,6 +8,10 @@ actor MockHomeLibrary: HomeLibrary {
     private var books: [RemoteBook]
     private var progressions: [String: ServerProgression] = [:]
     private var completed: Set<String> = []
+    private var annotations: [String: (annotation: BookAnnotation, stamp: Int)] = [:]
+    private var annotationClock = 0
+    /// When set, every call fails with this error, to stand in for an unreachable server.
+    private var failure: BooksServerError?
 
     @MainActor static func seeded() -> MockHomeLibrary { MockHomeLibrary(books: MockSeedData.books) }
 
@@ -85,6 +89,34 @@ actor MockHomeLibrary: HomeLibrary {
     func download(_ file: ServerBookInfo.File, to destination: URL) async throws {
         throw BooksServerError.unreachable
     }
+
+    func annotationChanges(since: String?) async throws -> ServerAnnotationChanges {
+        if let failure { throw failure }
+        let sinceStamp = since.flatMap { Int($0) }
+        let changes = annotations.values
+            .filter { entry in sinceStamp.map { entry.stamp > $0 } ?? !entry.annotation.deleted }
+            .sorted { $0.stamp < $1.stamp }
+            .map(\.annotation)
+        return ServerAnnotationChanges(annotations: changes, serverTime: String(annotationClock))
+    }
+
+    func pushAnnotation(_ annotation: BookAnnotation) async throws -> AnnotationPushResult {
+        if let failure { throw failure }
+        guard let serverID = annotation.serverBookID, books.contains(where: { $0.serverID == serverID }) else {
+            throw BooksServerError.notFound
+        }
+        if let existing = annotations[annotation.id]?.annotation,
+           existing.modified.timeIntervalSince(annotation.modified) > 0.001 {
+            return .newerOnServer(existing)
+        }
+        if annotation.deleted, annotations[annotation.id] == nil { return .saved(annotation) }
+        annotationClock += 1
+        annotations[annotation.id] = (annotation, annotationClock)
+        return .saved(annotation)
+    }
+
+    /// Makes every annotation call fail with `error` (nil to recover).
+    func simulateFailure(_ error: BooksServerError?) { failure = error }
 
     private func withProgress(_ book: RemoteBook) -> RemoteBook {
         let id = book.serverID
