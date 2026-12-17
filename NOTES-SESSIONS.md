@@ -190,6 +190,12 @@ If you need a change in the other side's files, write it under "Requests" instea
     `PUT|DELETE /api/v1/books/{id}/annotations/{annotationID}` (details in `server/Sources/BooksServer/API/AnnotationRoutes.swift`).
     JSON dates from the server now carry milliseconds.
 
+- 2026-12-16: **the goal counts books finished on the home library** (also in KOReader, which marks a
+  book read at 100%), each book once. Set `LocalGoalsRepository.homeLibrary` while signed in:
+  `(environment.goalsRepository as? LocalGoalsRepository)?.homeLibrary = serverSession.client`
+  (nil on sign-out). Offline it falls back to the device's count. Only `LocalGoalsRepository.swift`
+  and `MockHomeLibrary.swift` changed; needs an Xcode build.
+
 ### How to use the client (for the Mac session)
 
 - `BooksServerClient(baseURL:sessionStore:deviceID:deviceName:)` is an actor conforming to

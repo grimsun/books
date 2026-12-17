@@ -62,6 +62,28 @@ struct GoalsTests {
     }
 }
 
+extension GoalsTests {
+    @Test func booksFinishedOnTheHomeLibraryCountOnce() async throws {
+        let home = MockHomeLibrary(books: [TestBooks.make("a", title: "A"), TestBooks.make("b", title: "B"),
+                                           TestBooks.make("c", title: "C")])
+        try await home.setCompleted(serverID: "mock-0", true)
+        try await home.setCompleted(serverID: "mock-1", true)
+        let finishedHere = try await home.book(serverID: "mock-1").book
+        let local = LocalLibraryRepository(seedItems: [
+            LibraryItem(book: finishedHere, shelf: .finished, owned: true, finishedAt: Date()),
+            LibraryItem(book: TestBooks.make("d", title: "D"), shelf: .finished, owned: true, finishedAt: Date())
+        ])
+        let goals = LocalGoalsRepository(defaults: defaults(), library: local)
+        #expect(try await goals.fetchCurrentGoal().booksCompleted == 2)
+        goals.homeLibrary = home
+        // mock-0 and mock-1 from the server, d from the device; mock-1 is on both and counts once.
+        #expect(try await goals.fetchCurrentGoal().booksCompleted == 3)
+
+        await home.simulateFailure(.unreachable)
+        #expect(try await goals.fetchCurrentGoal().booksCompleted == 2) // Away from home: the device's count.
+    }
+}
+
 @MainActor
 struct RecommendationsTests {
     @Test func seedsComeFromFavouritesThenWhatIsBeingRead() {

@@ -10,7 +10,7 @@ actor MockHomeLibrary: HomeLibrary {
     private var completed: Set<String> = []
     private var annotations: [String: (annotation: BookAnnotation, stamp: Int)] = [:]
     private var annotationClock = 0
-    /// When set, every call fails with this error, to stand in for an unreachable server.
+    /// When set, listing and annotation calls fail with this error, to stand in for an unreachable server.
     private var failure: BooksServerError?
 
     @MainActor static func seeded() -> MockHomeLibrary { MockHomeLibrary(books: MockSeedData.books) }
@@ -37,6 +37,7 @@ actor MockHomeLibrary: HomeLibrary {
     func libraries() async throws -> [ServerLibrary] { [ServerLibrary(id: "mock", name: "Books")] }
 
     func books(_ query: ServerBookQuery) async throws -> ServerPage<RemoteBook> {
+        if let failure { throw failure }
         var matches = books.map(withProgress)
         if let search = query.search?.lowercased(), !search.isEmpty {
             matches = matches.filter { $0.book.title.lowercased().contains(search) || $0.book.authorLine.lowercased().contains(search) }
@@ -115,7 +116,7 @@ actor MockHomeLibrary: HomeLibrary {
         return .saved(annotation)
     }
 
-    /// Makes every annotation call fail with `error` (nil to recover).
+    /// Makes book listing and annotation calls fail with `error` (nil to recover).
     func simulateFailure(_ error: BooksServerError?) { failure = error }
 
     private func withProgress(_ book: RemoteBook) -> RemoteBook {
