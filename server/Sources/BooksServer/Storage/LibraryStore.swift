@@ -5,6 +5,8 @@ actor LibraryStore {
     private let db: SQLiteConnection
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    /// The latest annotation save or pull time handed out; saves always stamp later than it.
+    private var lastAnnotationStamp = Date.distantPast
 
     init(path: String) throws {
         db = try SQLiteConnection(path: path)
@@ -15,7 +17,11 @@ actor LibraryStore {
 
     private static func migrate(_ db: SQLiteConnection) throws {
         let version = try db.query("PRAGMA user_version").first?.int("user_version") ?? 0
-        guard version < 1 else { return }
+        if version < 1 { try createVersion1(db) }
+        if version < 2 { try createVersion2(db) }
+    }
+
+    private static func createVersion1(_ db: SQLiteConnection) throws {
         try db.transaction {
             try db.execute("""
             CREATE TABLE libraries (
@@ -82,6 +88,33 @@ actor LibraryStore {
                 PRIMARY KEY (user_id, document))
             """)
             try db.execute("PRAGMA user_version = 1")
+        }
+    }
+
+    /// Highlights and notes. Deleted ones stay as tombstones (no locator) so other devices learn of the delete.
+    private static func createVersion2(_ db: SQLiteConnection) throws {
+        try db.transaction {
+            try db.execute("""
+            CREATE TABLE annotations (
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                id TEXT NOT NULL,
+                book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                locator BLOB,
+                progression REAL NOT NULL DEFAULT 0,
+                style TEXT,
+                color TEXT,
+                note TEXT,
+                created REAL NOT NULL,
+                modified REAL NOT NULL,
+                deleted INTEGER NOT NULL DEFAULT 0,
+                device_id TEXT,
+                device_name TEXT,
+                server_updated REAL NOT NULL,
+                PRIMARY KEY (user_id, id))
+            """)
+            try db.execute("CREATE INDEX annotations_book ON annotations(user_id, book_id, progression)")
+            try db.execute("CREATE INDEX annotations_server_updated ON annotations(user_id, server_updated)")
+            try db.execute("PRAGMA user_version = 2")
         }
     }
 
@@ -287,6 +320,65 @@ actor LibraryStore {
 
     func deletePosition(bookID: String, userID: String) throws {
         try db.execute("DELETE FROM positions WHERE book_id = ? AND user_id = ?", [bookID, userID])
+    }
+
+    // MARK: Annotations
+
+    func annotation(id: String, userID: String) throws -> Annotation? {
+        try db.query("SELECT * FROM annotations WHERE id = ? AND user_id = ?", [id, userID]).first.map(Self.annotation)
+    }
+
+    /// Annotations, a book's in reading order. With `since` (a server time from an earlier answer), everything
+    /// the server received after it, tombstones included; without, only live ones.
+    /// `serverTime` is the `since` for the next pull: anything saved after this call is newer than it.
+    func annotations(bookID: String?, userID: String, since: Date?) throws -> (annotations: [Annotation], serverTime: Date) {
+        let serverTime = max(Date(), lastAnnotationStamp)
+        lastAnnotationStamp = serverTime
+        var sql = "SELECT * FROM annotations WHERE user_id = ?"
+        var values: [any SQLConvertible] = [userID]
+        if let bookID {
+            sql += " AND book_id = ?"
+            values.append(bookID)
+        }
+        if let since {
+            sql += " AND server_updated > ?"
+            values.append(since)
+        } else {
+            sql += " AND deleted = 0"
+        }
+        sql += since != nil ? " ORDER BY server_updated" : bookID == nil ? " ORDER BY book_id, progression, created"
+            : " ORDER BY progression, created"
+        return (try db.query(sql, values).map(Self.annotation), serverTime)
+    }
+
+    /// Stores the annotation, stamped with the time the server received it, and returns what was stored.
+    @discardableResult
+    func saveAnnotation(_ annotation: Annotation) throws -> Annotation {
+        var annotation = annotation
+        annotation.serverUpdated = max(Date(), lastAnnotationStamp.addingTimeInterval(0.000_001))
+        lastAnnotationStamp = annotation.serverUpdated
+        try db.execute("""
+        INSERT INTO annotations (user_id, id, book_id, locator, progression, style, color, note, created, modified,
+                                 deleted, device_id, device_name, server_updated)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, id) DO UPDATE SET
+            locator = excluded.locator, progression = excluded.progression, style = excluded.style,
+            color = excluded.color, note = excluded.note, modified = excluded.modified, deleted = excluded.deleted,
+            device_id = excluded.device_id, device_name = excluded.device_name,
+            server_updated = excluded.server_updated
+        """, [annotation.userID, annotation.id, annotation.bookID, annotation.locator, annotation.progression,
+              annotation.style, annotation.color, annotation.note, annotation.created, annotation.modified,
+              annotation.deleted, annotation.deviceID, annotation.deviceName, annotation.serverUpdated])
+        return annotation
+    }
+
+    private static func annotation(_ row: SQLRow) -> Annotation {
+        Annotation(id: row.string("id") ?? "", userID: row.string("user_id") ?? "", bookID: row.string("book_id") ?? "",
+                   locator: row.data("locator"), progression: row.double("progression") ?? 0,
+                   style: row.string("style"), color: row.string("color"), note: row.string("note"),
+                   created: row.date("created") ?? .distantPast, modified: row.date("modified") ?? .distantPast,
+                   deleted: row.bool("deleted"), deviceID: row.string("device_id"), deviceName: row.string("device_name"),
+                   serverUpdated: row.date("server_updated") ?? .distantPast)
     }
 
     func koreaderPosition(document: String, userID: String) throws -> KOReaderPosition? {
