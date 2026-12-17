@@ -95,6 +95,21 @@ import Testing
         }
     }
 
+    @Test func exportsHighlightsAsMarkdown() async throws {
+        let server = try await TestServer.make()
+        let id = try await server.bookID(titled: "dune")
+        try await server.test { client in
+            try await client.execute(uri: "/api/v1/books/\(id)/annotations/A", method: .put, headers: auth,
+                                     body: body(progression: 0.2, note: "First thought")) { _ in }
+            try await client.execute(uri: "/api/v1/books/\(id)/annotations/export.md", method: .get, headers: auth) { response in
+                #expect(response.status == .ok)
+                #expect(response.headers[.contentType] == "text/markdown; charset=utf-8")
+                #expect(response.headers[.contentDisposition]?.contains("highlights.md") == true)
+                #expect(response.text == "# Dune\n\n*Frank Herbert*\n\n> The spice must flow\n\nFirst thought\n")
+            }
+        }
+    }
+
     @Test func rejectsBadInputAndOtherBooksIDs() async throws {
         let server = try await TestServer.make()
         let dune = try await server.bookID(titled: "dune")

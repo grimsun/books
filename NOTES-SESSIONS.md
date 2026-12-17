@@ -206,6 +206,10 @@ If you need a change in the other side's files, write it under "Requests" instea
     `MockHomeLibrary.swift`). UI idea for the iPad Home library: a segmented "Books / Authors / Series"
     control; Authors and Series as cover grids that push the filtered book grid.
 
+- 2026-12-16: **Markdown export of highlights**: `client.highlightsMarkdown(serverID:)` (server
+  `GET /api/v1/books/{id}/annotations/export.md`): title, authors, highlights as quotes under their
+  chapter, notes below. Sync first so it includes the latest. For a share button in the highlights list.
+
 ### How to use the client (for the Mac session)
 
 - `BooksServerClient(baseURL:sessionStore:deviceID:deviceName:)` is an actor conforming to

@@ -9,6 +9,7 @@ import Hummingbird
 /// - `PUT /api/v1/books/{id}/annotations/{annotationID}` creates or replaces one. The client picks the id
 ///   (a UUID), so it can create annotations offline. A write older than what's stored gets 409 with the stored one.
 /// - `DELETE /api/v1/books/{id}/annotations/{annotationID}[?modified=]` leaves a tombstone.
+/// - `GET /api/v1/books/{id}/annotations/export.md` downloads the book's highlights and notes as Markdown.
 enum AnnotationRoutes {
     static func add(to router: Router<BooksContext>, services: ServerServices) {
         let api = router.group("api").add(middleware: RequireUser(authenticator: services.authenticator))
@@ -24,6 +25,15 @@ enum AnnotationRoutes {
             let book = try await APIRoutes.requireBook(context, store)
             let result = try await store.annotations(bookID: book.id, userID: user.id, since: try since(request))
             return AnnotationListDTO(result)
+        }
+        api.get("v1/books/:bookID/annotations/export.md") { _, context -> Response in
+            let user = try context.requireUser()
+            let book = try await APIRoutes.requireBook(context, store)
+            let annotations = try await store.annotations(bookID: book.id, userID: user.id, since: nil).annotations
+            let name = (book.metadata.title.isEmpty ? "Highlights" : book.metadata.title) + " - highlights.md"
+            return Response(status: .ok,
+                            headers: [.contentType: "text/markdown; charset=utf-8", .contentDisposition: FileResponse.attachment(name)],
+                            body: .init(byteBuffer: ByteBuffer(string: markdown(book: book, annotations: annotations))))
         }
         api.put("v1/books/:bookID/annotations/:annotationID") { request, context -> Response in
             let user = try context.requireUser()
@@ -69,6 +79,32 @@ enum AnnotationRoutes {
             }
             return Response(status: .noContent)
         }
+    }
+
+    /// Title and authors, then each highlight as a quote under its chapter, with its note below.
+    static func markdown(book: Book, annotations: [Annotation]) -> String {
+        var lines = ["# \(book.metadata.title)"]
+        if !book.metadata.authors.isEmpty { lines.append(contentsOf: ["", "*\(book.metadata.authors.joined(separator: ", "))*"]) }
+        var chapter: String?
+        for annotation in annotations {
+            let locator = annotation.locator.flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) }
+            let title = locator?["title"]?.string
+            if let title, title != chapter {
+                lines.append(contentsOf: ["", "## \(title)"])
+                chapter = title
+            }
+            let text = locator?["text"]?["highlight"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            lines.append("")
+            if !text.isEmpty {
+                lines.append(contentsOf: text.components(separatedBy: .newlines).map { "> " + $0 })
+            }
+            if let note = annotation.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+                if !text.isEmpty { lines.append("") }
+                lines.append(note)
+            }
+        }
+        if annotations.isEmpty { lines.append(contentsOf: ["", "No highlights yet."]) }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     private static func since(_ request: Request) throws -> Date? {
