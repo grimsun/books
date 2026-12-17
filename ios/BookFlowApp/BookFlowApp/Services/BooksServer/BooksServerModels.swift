@@ -81,10 +81,18 @@ nonisolated struct ServerProgression: Equatable, Sendable {
 
 nonisolated struct ServerBookQuery: Equatable, Sendable {
     enum ReadStatus: String, Sendable { case unread = "UNREAD", inProgress = "IN_PROGRESS", read = "READ" }
-    enum Sort: String, Sendable { case title = "metadata.title", added = "created", lastRead = "readProgress.readDate" }
+    enum Sort: String, Sendable {
+        case title = "metadata.title", added = "created", lastRead = "readProgress.readDate"
+        /// Series order; use with `series`.
+        case seriesIndex = "metadata.numberSort"
+    }
 
     var search: String?
     var libraryID: String?
+    /// An author's name exactly as `authors()` lists it.
+    var author: String?
+    /// A series name exactly as `series()` lists it.
+    var series: String?
     var readStatus: ReadStatus?
     var sort: Sort = .title
     var ascending = true
@@ -93,6 +101,11 @@ nonisolated struct ServerBookQuery: Equatable, Sendable {
 
     static let continueReading = ServerBookQuery(readStatus: .inProgress, sort: .lastRead, ascending: false, size: 20)
     static let recentlyAdded = ServerBookQuery(sort: .added, ascending: false, size: 20)
+
+    static func books(by author: String) -> ServerBookQuery { ServerBookQuery(author: author, size: 200) }
+    static func books(inSeries series: String) -> ServerBookQuery {
+        ServerBookQuery(series: series, sort: .seriesIndex, size: 200)
+    }
 
     var queryItems: [URLQueryItem] {
         var items = [
@@ -104,8 +117,31 @@ nonisolated struct ServerBookQuery: Equatable, Sendable {
             items.append(URLQueryItem(name: "search", value: search))
         }
         if let libraryID { items.append(URLQueryItem(name: "library_id", value: libraryID)) }
+        if let author { items.append(URLQueryItem(name: "author", value: author)) }
+        if let series { items.append(URLQueryItem(name: "series", value: series)) }
         if let readStatus { items.append(URLQueryItem(name: "read_status", value: readStatus.rawValue)) }
         return items
+    }
+}
+
+/// An author or series on the home library. List its books with `ServerBookQuery.books(by:)` or
+/// `.books(inSeries:)`.
+nonisolated struct ServerBookGroup: Identifiable, Hashable, Sendable {
+    var id: String { name }
+    let name: String
+    let bookCount: Int
+    /// The first book's cover (series order, then title).
+    let coverURL: URL?
+}
+
+nonisolated struct ServerBookGroupDTO: Decodable, Sendable {
+    let name: String
+    let booksCount: Int
+    let coverBookId: String
+
+    func group(baseURL: URL) -> ServerBookGroup {
+        ServerBookGroup(name: name, bookCount: booksCount,
+                        coverURL: baseURL.appendingPathComponent("api/v1/books/\(coverBookId)/thumbnail"))
     }
 }
 

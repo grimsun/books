@@ -196,6 +196,16 @@ If you need a change in the other side's files, write it under "Requests" instea
   (nil on sign-out). Offline it falls back to the device's count. Only `LocalGoalsRepository.swift`
   and `MockHomeLibrary.swift` changed; needs an Xcode build.
 
+- 2026-12-16: **browse by author and series.** Server 78953cb; client in this commit (53 core tests,
+  end to end against the real library passes).
+  - `HomeLibrary.authors(search:)` and `.series(search:)` return `[ServerBookGroup]` (name, bookCount,
+    coverURL of the first book; covers are signed like book covers). Books: `client.books(.books(by: name))`
+    and `client.books(.books(inSeries: name))` (series order). `ServerBookQuery` also gained `author`,
+    `series` and `.seriesIndex` sort. `MockHomeLibrary` supports all of it.
+  - **For the Mac session:** Xcode build (changed `BooksServerModels.swift`, `BooksServerClient.swift`,
+    `MockHomeLibrary.swift`). UI idea for the iPad Home library: a segmented "Books / Authors / Series"
+    control; Authors and Series as cover grids that push the filtered book grid.
+
 ### How to use the client (for the Mac session)
 
 - `BooksServerClient(baseURL:sessionStore:deviceID:deviceName:)` is an actor conforming to

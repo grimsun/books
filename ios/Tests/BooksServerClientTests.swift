@@ -199,3 +199,32 @@ private func signedInClient(_ server: StubServer, token: String = "t1") -> (Book
         #expect(try await library.books(ServerBookQuery(readStatus: .read)).items.count == 1)
     }
 }
+
+@Suite struct BrowseClientTests {
+    @Test func listsAuthorsAndSeriesAndFiltersBooks() async throws {
+        let server = StubServer { request in
+            let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            switch request.url?.path {
+            case "/api/v1/authors":
+                #expect(items.first { $0.name == "search" }?.value == "Гладуэлл")
+                return (200, #"[{"name":"Малкольм Гладуэлл","booksCount":2,"coverBookId":"a1b2"}]"#)
+            case "/api/v1/series":
+                #expect(items.isEmpty)
+                return (200, #"[{"name":"Dune Chronicles","booksCount":3,"coverBookId":"d1"}]"#)
+            case "/api/v1/books":
+                #expect(items.first { $0.name == "series" }?.value == "Dune Chronicles")
+                #expect(items.first { $0.name == "sort" }?.value == "metadata.numberSort,asc")
+                return (200, #"{"content":[],"number":0,"size":200,"totalElements":0,"totalPages":0,"last":true}"#)
+            default:
+                return (404, "")
+            }
+        }
+        let (client, _) = signedInClient(server)
+        let authors = try await client.authors(search: " Гладуэлл ")
+        #expect(authors == [ServerBookGroup(name: "Малкольм Гладуэлл", bookCount: 2,
+                                            coverURL: server.baseURL.appendingPathComponent("api/v1/books/a1b2/thumbnail"))])
+        #expect(try await client.series(search: "").map(\.name) == ["Dune Chronicles"])
+        #expect(try await client.books(.books(inSeries: "Dune Chronicles")).items.isEmpty)
+        #expect(ServerBookQuery.books(by: "Frank Herbert").queryItems.contains(URLQueryItem(name: "author", value: "Frank Herbert")))
+    }
+}
