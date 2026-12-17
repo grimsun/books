@@ -12,7 +12,8 @@ enum Fixtures {
         return url
     }
 
-    static func epub(title: String = "Dune", author: String = "Frank Herbert", withCover: Bool = true) throws -> Data {
+    static func epub(title: String = "Dune", author: String = "Frank Herbert", withCover: Bool = true,
+                     seriesIndex: String = "1") throws -> Data {
         let archive = try Archive(data: Data(), accessMode: .create)
         func add(_ path: String, _ data: Data) throws {
             try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(data.count)) { position, size in
@@ -37,7 +38,7 @@ enum Fixtures {
           <dc:description>&lt;p&gt;A desert &amp;amp; spice.&lt;/p&gt;</dc:description>
           <dc:date>1965-08-01</dc:date>
           <meta name="calibre:series" content="Dune Chronicles"/>
-          <meta name="calibre:series_index" content="1"/>
+          <meta name="calibre:series_index" content="\(seriesIndex)"/>
         </metadata>
         <manifest><item id="t" href="text.xhtml" media-type="application/xhtml+xml"/>\(cover)</manifest>
         <spine><itemref idref="t"/></spine>

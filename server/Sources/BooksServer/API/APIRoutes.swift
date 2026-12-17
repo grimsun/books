@@ -44,6 +44,18 @@ enum APIRoutes {
             return .accepted
         }
 
+        // Authors and series
+        api.get("v1/authors") { request, _ -> [BookGroupDTO] in
+            let parameters = request.uri.queryParameters
+            return try await store.authors(libraryID: parameters.get("library_id").map { String($0) },
+                                           search: parameters.get("search").map { String($0) }).map(BookGroupDTO.init)
+        }
+        api.get("v1/series") { request, _ -> [BookGroupDTO] in
+            let parameters = request.uri.queryParameters
+            return try await store.series(libraryID: parameters.get("library_id").map { String($0) },
+                                          search: parameters.get("search").map { String($0) }).map(BookGroupDTO.init)
+        }
+
         // Books
         api.get("v1/books") { request, context -> PageDTO<BookDTO> in
             let user = try context.requireUser()
@@ -151,12 +163,15 @@ enum APIRoutes {
         return book
     }
 
-    /// Komga-style query: `search`, `library_id`, `read_status` (comma list, first wins), `sort=field,dir`, `page`, `size`.
+    /// Komga-style query: `search`, `library_id`, `author`, `series`, `read_status` (comma list, first wins),
+    /// `sort=field,dir` (`metadata.title`, `created`, `readProgress.readDate`, `metadata.numberSort`), `page`, `size`.
     static func bookQuery(_ request: Request) throws -> BookQuery {
         let parameters = request.uri.queryParameters
         var query = BookQuery()
         query.search = parameters.get("search").map { String($0) }
         query.libraryID = parameters.get("library_id").map { String($0) }
+        query.author = parameters.get("author").map { String($0) }
+        query.series = parameters.get("series").map { String($0) }
         if let status = parameters.get("read_status") {
             let first = status.split(separator: ",").first.map(String.init) ?? ""
             guard let readStatus = ReadStatus(rawValue: first) else { throw HTTPError(.badRequest, message: "Unknown read_status") }
@@ -168,6 +183,7 @@ enum APIRoutes {
             case "metadata.title", "name", "title": query.sort = .title
             case "created", "createdDate": query.sort = .added
             case "readProgress.readDate", "readProgress.lastModified": query.sort = .lastRead
+            case "metadata.numberSort", "seriesIndex": query.sort = .seriesIndex
             default: throw HTTPError(.badRequest, message: "Unknown sort")
             }
             query.ascending = parts.count < 2 || parts[1].lowercased() != "desc"
