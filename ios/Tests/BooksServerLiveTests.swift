@@ -7,7 +7,7 @@ import Testing
 
 /// Runs the client against a real books server when BOOKFLOW_SERVER_URL, BOOKFLOW_SERVER_USER and
 /// BOOKFLOW_SERVER_PASSWORD are set (see scripts/test-client-against-server.sh). It writes and then
-/// clears a reading position on the first book.
+/// clears a reading position and a highlight on the first book.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BOOKFLOW_SERVER_URL"] != nil))
 struct BooksServerLiveTests {
     @Test func signInBrowseDownloadAndSync() async throws {
@@ -42,6 +42,20 @@ struct BooksServerLiveTests {
         #expect(progression.deviceName == "Live test")
         let reading = try await client.books(.continueReading)
         #expect(reading.items.contains { $0.serverID == first.serverID })
+
+        // Highlights: two devices sync through the server, then the highlight is deleted again.
+        let ipad = AnnotationStore(storageURL: nil)
+        let phone = AnnotationStore(storageURL: nil)
+        let key = baseURL.absoluteString
+        try await phone.sync(with: client, serverKey: key)
+        let highlight = await ipad.add(bookID: first.book.id, locatorJSON: locator, note: "Live test note")
+        #expect(try await ipad.sync(with: client, serverKey: key).pushed == 1)
+        #expect(try await phone.sync(with: client, serverKey: key).pulled >= 1)
+        #expect(await phone.annotations(bookID: first.book.id).map(\.note) == ["Live test note"])
+        await phone.delete(id: highlight.id)
+        try await phone.sync(with: client, serverKey: key)
+        try await ipad.sync(with: client, serverKey: key)
+        #expect(await ipad.annotations(bookID: first.book.id).isEmpty)
 
         try await client.setCompleted(serverID: first.serverID, false)
         #expect(try await client.progression(serverID: first.serverID) == nil)

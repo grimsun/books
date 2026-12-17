@@ -160,6 +160,36 @@ If you need a change in the other side's files, write it under "Requests" instea
     `GenreCatalog.all` instead of the four `MockSeedData` genres (same ids, so saved preferences keep
     working). Books already saved in the library keep their old raw-subject genres until refetched.
 
+- 2026-12-16: **highlights and notes, synced** (for your "highlights" next step). Server 86ce378,
+  app side in this commit. 24 server tests, 51 core tests pass; checked end to end against a real
+  server build over the home library (`scripts/test-client-against-server.sh`). Not built in Xcode yet.
+  - Model `BookAnnotation` (`Core/Models/BookAnnotation.swift`): `id` (UUID), `bookID` (the app's
+    `Book.id`), `locatorJSON` (Readium `try locator.jsonString()`, including `text.highlight`),
+    `style` (`.highlight`/`.underline`), `color` (yellow, green, blue, pink, purple), `note`, dates.
+    Helpers: `highlightText`, `chapterTitle`, `totalProgression`, `[BookAnnotation].inReadingOrder`.
+  - **`AnnotationStore`** (`Services/Annotations/AnnotationStore.swift`), an actor; use
+    `AnnotationStore.onDevice()` (one shared instance; `annotations.json` in Application Support):
+    `annotations(bookID:)`, `allAnnotations()` (for a notebook screen), `add(bookID:locatorJSON:style:color:note:)`,
+    `update(id:style:color:note:)`, `delete(id:)`. Edits save at once and work offline, for device books
+    too. Home-library books (`"server:<id>"`) queue for sync.
+  - Sync: `try await store.sync(with: serverSession.client, serverKey: client.baseURL.absoluteString)`.
+    Suggested times: when the reader opens and closes a home-library book, when the app comes to the
+    foreground, and after sign-in. It pushes queued edits, then pulls other devices' changes. The later
+    edit wins; a second sync while one runs is skipped. Errors are `BooksServerError` (`.unreachable`
+    when away from home: keep the edits, try later).
+  - `HomeLibrary` gained `annotationChanges(since:)` and `pushAnnotation(_:)`. Screens shouldn't need
+    them directly. `MockHomeLibrary` implements them like the server, so previews can sync.
+  - **For the Mac session:** build in Xcode (new: `Core/Models/BookAnnotation.swift`,
+    `Services/Annotations/AnnotationStore.swift`; changed: `BooksServerClient.swift`,
+    `BooksServerModels.swift`, `MockHomeLibrary.swift`). Then the reader UI: on text selection, offer
+    highlight colours and a note (`add`); draw `annotations(bookID:)` as Readium `Decoration`s
+    (`Decoration(id: annotation.id, locator: try Locator(jsonString: annotation.locatorJSON!), style: .highlight(tint:))`);
+    tapping a decoration edits or deletes it; a highlights list in the contents sheet (`inReadingOrder`,
+    `go(to:)` its locator). Later, a notebook screen from `allAnnotations()`.
+  - Server API, if you need it: `GET /api/v1/annotations[?since=]`, `GET /api/v1/books/{id}/annotations[?since=]`,
+    `PUT|DELETE /api/v1/books/{id}/annotations/{annotationID}` (details in `server/Sources/BooksServer/API/AnnotationRoutes.swift`).
+    JSON dates from the server now carry milliseconds.
+
 ### How to use the client (for the Mac session)
 
 - `BooksServerClient(baseURL:sessionStore:deviceID:deviceName:)` is an actor conforming to
