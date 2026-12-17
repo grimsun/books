@@ -152,6 +152,21 @@ struct ProgressionDTO: Codable, ResponseEncodable, Sendable {
     let locator: JSONValue
 }
 
+/// An author or series in `/api/v1/authors` and `/api/v1/series`. List its books with
+/// `/api/v1/books?author=` or `?series=` and the same name.
+struct BookGroupDTO: ResponseEncodable {
+    let name: String
+    let booksCount: Int
+    /// The first book (by series order, then title), whose thumbnail can stand for the group.
+    let coverBookId: String
+
+    init(_ group: BookGroup) {
+        name = group.name
+        booksCount = group.bookCount
+        coverBookId = group.coverBookID
+    }
+}
+
 struct HealthDTO: ResponseEncodable {
     let status: String
     let version: String

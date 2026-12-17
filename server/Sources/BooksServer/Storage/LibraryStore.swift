@@ -184,6 +184,14 @@ actor LibraryStore {
                 parameters.append("%" + Self.escapeLike(String(word)) + "%")
             }
         }
+        if let author = query.author {
+            conditions.append("EXISTS (SELECT 1 FROM json_each(b.metadata, '$.authors') a WHERE a.value = ?)")
+            parameters.append(author)
+        }
+        if let series = query.series {
+            conditions.append("json_extract(b.metadata, '$.series') = ?")
+            parameters.append(series)
+        }
         switch query.readStatus {
         case .unread?: conditions.append("(p.book_id IS NULL OR (p.completed = 0 AND p.progression <= 0))")
         case .inProgress?: conditions.append("(p.completed = 0 AND p.progression > 0)")
@@ -199,6 +207,8 @@ actor LibraryStore {
         case .title: order = "b.sort_title \(direction), b.id"
         case .added: order = "b.added_at \(direction), b.sort_title"
         case .lastRead: order = "p.modified IS NULL, p.modified \(direction), b.sort_title"
+        case .seriesIndex:
+            order = "json_extract(b.metadata, '$.seriesIndex') IS NULL, json_extract(b.metadata, '$.seriesIndex') \(direction), b.sort_title"
         }
 
         let size = min(max(query.size, 1), 500)
@@ -223,6 +233,54 @@ actor LibraryStore {
             }
         }
         return BookPage(books: books, positions: positions, total: total, page: page, size: size)
+    }
+
+    /// Every author with their book count, sorted by name. `search` matches any part of the name.
+    func authors(libraryID: String?, search: String?) throws -> [BookGroup] {
+        try groups(libraryID: libraryID, search: search, sql: """
+            SELECT a.value AS name, b.id AS id, json_extract(b.metadata, '$.seriesIndex') AS idx, b.sort_title AS sort_title
+            FROM books b, json_each(b.metadata, '$.authors') a
+            """)
+    }
+
+    /// Every series with its book count and first book, sorted by name.
+    func series(libraryID: String?, search: String?) throws -> [BookGroup] {
+        try groups(libraryID: libraryID, search: search, sql: """
+            SELECT json_extract(b.metadata, '$.series') AS name, b.id AS id,
+                   json_extract(b.metadata, '$.seriesIndex') AS idx, b.sort_title AS sort_title
+            FROM books b WHERE json_extract(b.metadata, '$.series') IS NOT NULL
+            """)
+    }
+
+    private func groups(libraryID: String?, search: String?, sql: String) throws -> [BookGroup] {
+        var sql = sql
+        var parameters: [any SQLConvertible] = []
+        if let libraryID {
+            sql += sql.contains(" WHERE ") ? " AND b.library_id = ?" : " WHERE b.library_id = ?"
+            parameters.append(libraryID)
+        }
+        var grouped: [String: [(id: String, index: Double?, sortTitle: String)]] = [:]
+        for row in try db.query(sql, parameters) {
+            guard let name = row.string("name")?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+                  let id = row.string("id") else { continue }
+            grouped[name, default: []].append((id, row.double("idx"), row.string("sort_title") ?? ""))
+        }
+        let words = search.map { Self.normalize($0).split(separator: " ").map(String.init) } ?? []
+        return grouped.compactMap { name, books -> (key: String, group: BookGroup)? in
+            let key = Self.normalize(name)
+            guard words.allSatisfy({ key.contains($0) }) else { return nil }
+            let first = books.min { lhs, rhs in
+                switch (lhs.index, rhs.index) {
+                case let (l?, r?) where l != r: return l < r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return lhs.sortTitle < rhs.sortTitle
+                }
+            }!
+            return (key, BookGroup(name: name, bookCount: books.count, coverBookID: first.id))
+        }
+        .sorted { $0.key != $1.key ? $0.key < $1.key : $0.group.name < $1.group.name }
+        .map(\.group)
     }
 
     private func makeBook(_ row: SQLRow) -> Book? {

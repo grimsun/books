@@ -129,16 +129,27 @@ enum ReadStatus: String, Sendable, CaseIterable {
 
 struct BookQuery: Sendable, Equatable {
     enum Sort: String, Sendable {
-        case title, added, lastRead
+        case title, added, lastRead, seriesIndex
     }
 
     var libraryID: String?
     var search: String?
+    /// Exact author name, as `authors()` lists it.
+    var author: String?
+    /// Exact series name, as `series()` lists it.
+    var series: String?
     var readStatus: ReadStatus?
     var sort: Sort = .title
     var ascending = true
     var page = 0
     var size = 50
+}
+
+/// An author or series with how many books it has; for series, the first book's id gives the cover.
+struct BookGroup: Sendable, Equatable {
+    let name: String
+    let bookCount: Int
+    let coverBookID: String
 }
 
 struct BookPage: Sendable {

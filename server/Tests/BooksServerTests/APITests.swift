@@ -240,6 +240,54 @@ extension TestResponse {
     }
 }
 
+@Suite struct BrowseTests {
+    let auth: HTTPFields = [.authorization: TestServer.basic]
+
+    @Test func authorsAndSeriesListAndFilterBooks() async throws {
+        let server = try await TestServer.make()
+        let dune = try await server.bookID(titled: "dune")
+        try Fixtures.epub(title: "Children of Dune", seriesIndex: "3")
+            .write(to: server.libraryRoot.appendingPathComponent("Fiction/Children of Dune.epub"))
+        try Fixtures.epub(title: "Dune Messiah", seriesIndex: "2")
+            .write(to: server.libraryRoot.appendingPathComponent("Fiction/Dune Messiah.epub"))
+        let library = try #require(try await server.services.store.libraries().first)
+        _ = try await server.services.scanner.scan(library)
+
+        try await server.test { client in
+            try await client.execute(uri: "/api/v1/authors", method: .get, headers: auth) { response in
+                #expect(response.status == .ok)
+                let list = (try? JSONSerialization.jsonObject(with: Data(buffer: response.body))) as? [[String: Any]] ?? []
+                let names = list.compactMap { $0["name"] as? String }
+                #expect(names.first == "Acemoglu")
+                #expect(names.contains("Малкольм Гладуэлл"))
+                #expect(list.first { $0["name"] as? String == "Frank Herbert" }?["booksCount"] as? Int == 3)
+                #expect(!names.contains("Someone Else"))
+            }
+            try await client.execute(uri: "/api/v1/authors?search=herb", method: .get, headers: auth) { response in
+                let list = (try? JSONSerialization.jsonObject(with: Data(buffer: response.body))) as? [[String: Any]] ?? []
+                #expect(list.compactMap { $0["name"] as? String } == ["Frank Herbert"])
+            }
+            try await client.execute(uri: "/api/v1/series", method: .get, headers: auth) { response in
+                let list = (try? JSONSerialization.jsonObject(with: Data(buffer: response.body))) as? [[String: Any]] ?? []
+                #expect(list.compactMap { $0["name"] as? String } == ["Dune Chronicles", "Сбербанк"])
+                #expect(list.first?["booksCount"] as? Int == 3)
+                #expect(list.first?["coverBookId"] as? String == dune)
+            }
+            let series = "Dune%20Chronicles"
+            try await client.execute(uri: "/api/v1/books?series=\(series)&sort=metadata.numberSort,desc", method: .get,
+                                     headers: auth) { response in
+                let content = response.object["content"] as? [[String: Any]] ?? []
+                let titles = content.compactMap { ($0["metadata"] as? [String: Any])?["title"] as? String }
+                #expect(titles == ["Children of Dune", "Dune Messiah", "Dune"])
+            }
+            try await client.execute(uri: "/api/v1/books?author=%D0%9C%D0%B0%D0%BB%D0%BA%D0%BE%D0%BB%D1%8C%D0%BC%20%D0%93%D0%BB%D0%B0%D0%B4%D1%83%D1%8D%D0%BB%D0%BB",
+                                     method: .get, headers: auth) { response in
+                #expect(response.object["totalElements"] as? Int == 1)
+            }
+        }
+    }
+}
+
 @Suite struct ScannerTests {
     @Test func scanServiceWithoutAnIntervalRunsUntilShutdown() async throws {
         let server = try await TestServer.make()
