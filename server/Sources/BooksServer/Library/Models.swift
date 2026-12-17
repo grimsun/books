@@ -77,6 +77,27 @@ struct User: Sendable, Equatable {
 }
 
 /// A Readium position, written by the app or any OPDS Progression client.
+/// A highlight, underline or note in a book. `id` comes from the client, so offline edits can sync later.
+struct Annotation: Sendable, Equatable {
+    let id: String
+    let userID: String
+    let bookID: String
+    /// The Readium Locator as the client sent it; nil once deleted.
+    var locator: Data?
+    /// 0...1 through the book, from the locator, for ordering.
+    var progression: Double
+    var style: String?
+    var color: String?
+    var note: String?
+    let created: Date
+    var modified: Date
+    var deleted: Bool
+    var deviceID: String?
+    var deviceName: String?
+    /// When the server received this version; what `since` queries compare against.
+    var serverUpdated: Date
+}
+
 struct ReadingPosition: Sendable, Equatable {
     let bookID: String
     let userID: String

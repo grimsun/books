@@ -34,6 +34,7 @@ public enum BooksApplication {
         OPDSRoutes.add(to: router, services: services)
         OPDS1Routes.add(to: router, services: services)
         KOReaderRoutes.add(to: router, services: services)
+        AnnotationRoutes.add(to: router, services: services)
         return (router, services)
     }
 }
