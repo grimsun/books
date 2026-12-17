@@ -265,6 +265,12 @@ actor BooksServerClient: HomeLibrary {
         }
     }
 
+    /// The book's highlights and notes as Markdown, for a share sheet. Synced annotations only.
+    func highlightsMarkdown(serverID: String) async throws -> String {
+        let (data, _) = try await authorized(makeRequest("api/v1/books/\(Self.pathComponent(serverID))/annotations/export.md"))
+        return String(decoding: data, as: UTF8.self)
+    }
+
     private static func annotation(_ object: [String: Any]) -> BookAnnotation? {
         guard let id = object["id"] as? String, let bookID = object["bookId"] as? String,
               let created = (object["created"] as? String).flatMap(ServerJSON.parseDate),

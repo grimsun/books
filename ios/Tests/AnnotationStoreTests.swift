@@ -170,6 +170,14 @@ private final class TestClock: @unchecked Sendable {
      "modified":"2026-12-16T10:00:00.250Z","deleted":false,"device":{"id":"x","name":"iPhone"}}
     """
 
+    @Test func downloadsTheMarkdownExport() async throws {
+        let server = StubServer { request in
+            #expect(request.url?.path == "/api/v1/books/b1/annotations/export.md")
+            return (200, "# Dune\n\n> The spice must flow\n")
+        }
+        #expect(try await client(server).highlightsMarkdown(serverID: "b1") == "# Dune\n\n> The spice must flow\n")
+    }
+
     @Test func pullsChangesIncludingDeletions() async throws {
         let server = StubServer { request in
             #expect(request.url?.path == "/api/v1/annotations")
