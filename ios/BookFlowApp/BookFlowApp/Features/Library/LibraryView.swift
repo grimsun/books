@@ -131,7 +131,7 @@ private struct LibraryGridTile: View {
                 .equatable()
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                .coverTileShadow()
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.book.title)

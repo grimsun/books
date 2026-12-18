@@ -91,13 +91,14 @@ private struct DeviceBookTile: View {
             LocalCover(url: coverURL, title: book.title)
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                .coverTileShadow()
                 .overlay(alignment: .topTrailing) {
                     Text(book.format.rawValue.uppercased())
                         .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(.black.opacity(0.55), in: Capsule())
                         .padding(6)
                 }
 

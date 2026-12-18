@@ -194,7 +194,7 @@ private struct ServerBookTile: View {
                 .equatable()
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                .coverTileShadow()
                 .overlay {
                     if isDownloading {
                         RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.35))
@@ -207,9 +207,11 @@ private struct ServerBookTile: View {
                         Text(format.rawValue.uppercased())
                     }
                     .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    // A plain fill: a material here would blur behind every tile in the grid.
+                    .background(.black.opacity(0.55), in: Capsule())
                     .padding(6)
                 }
 

@@ -30,6 +30,9 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
     private var cachedSearches: [String: [Book]] = [:]
     private var cachedDiscoveries: [String: [Book]] = [:]
     private var nextRequestDate = Date.distantPast
+    /// Requests the reader is waiting on (search, a book's page) that haven't been sent yet.
+    /// Background discovery for recommendations holds back while any are queued.
+    private var waitingInteractiveRequests = 0
     private let requestInterval: TimeInterval
 
     init(session: URLSession? = nil, requestInterval: TimeInterval = 1) {
@@ -102,12 +105,12 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
     func discover(_ query: DiscoveryQuery, limit: Int) async throws -> [Book] {
         let key = "\(query.searchQuery)|\(limit)"
         if let cached = cachedDiscoveries[key] { return cached }
-        let books = try await search(query: query.searchQuery, limit: limit, sort: "rating")
+        let books = try await search(query: query.searchQuery, limit: limit, sort: "rating", background: true)
         cachedDiscoveries[key] = books
         return books
     }
 
-    private func search(query: String, limit: Int, sort: String? = nil) async throws -> [Book] {
+    private func search(query: String, limit: Int, sort: String? = nil, background: Bool = false) async throws -> [Book] {
         var components = URLComponents(string: "https://openlibrary.org/search.json")!
         components.queryItems = [
             URLQueryItem(name: "q", value: query),
@@ -116,7 +119,7 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
         ]
         if let sort { components.queryItems?.append(URLQueryItem(name: "sort", value: sort)) }
         guard let url = components.url else { throw OpenLibraryRepositoryError.invalidURL }
-        let response: OpenLibrarySearchResponse = try await request(urlString: url.absoluteString)
+        let response: OpenLibrarySearchResponse = try await request(urlString: url.absoluteString, background: background)
         var seen: Set<String> = []
         let books = response.docs.map(Self.mapSearchDoc).filter { seen.insert($0.id).inserted }
         for book in books where !detailedBookIDs.contains(book.id) { cachedBooks[book.id] = book }
@@ -138,16 +141,12 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
         return authors
     }
 
-    private func request<T: Decodable & Sendable>(urlString: String) async throws -> T {
+    private func request<T: Decodable & Sendable>(urlString: String, background: Bool = false) async throws -> T {
         guard let url = URL(string: urlString) else {
             throw OpenLibraryRepositoryError.invalidURL
         }
 
-        while nextRequestDate > Date() {
-            try await Task.sleep(for: .seconds(max(0, nextRequestDate.timeIntervalSinceNow)))
-        }
-        try Task.checkCancellation()
-        nextRequestDate = Date().addingTimeInterval(requestInterval)
+        try await waitForRequestSlot(background: background)
 
         var request = URLRequest(url: url)
         request.setValue("Bookflow iOS Prototype", forHTTPHeaderField: "User-Agent")
@@ -167,6 +166,32 @@ final class OpenLibraryBooksRepository: BooksRepository, BookDiscovery {
         let decoded = try await decodingWorker.decode(T.self, from: data)
         try Task.checkCancellation()
         return decoded
+    }
+
+    /// Spaces requests `requestInterval` apart, as Open Library asks of clients. The reader's own requests
+    /// take the next slot ahead of background discovery, so a search typed while recommendations load
+    /// isn't queued behind them.
+    private func waitForRequestSlot(background: Bool) async throws {
+        var queuedInteractive = !background
+        if queuedInteractive { waitingInteractiveRequests += 1 }
+        defer { if queuedInteractive { waitingInteractiveRequests -= 1 } }
+        while true {
+            let wait = nextRequestDate.timeIntervalSinceNow
+            if wait > 0 {
+                try await Task.sleep(for: .seconds(wait))
+            } else if background && waitingInteractiveRequests > 0 {
+                try await Task.sleep(for: .milliseconds(50))
+            } else {
+                break
+            }
+        }
+        try Task.checkCancellation()
+        // No suspension between the checks above and taking the slot, so two waiters can't both take it.
+        nextRequestDate = Date().addingTimeInterval(requestInterval)
+        if queuedInteractive {
+            waitingInteractiveRequests -= 1
+            queuedInteractive = false
+        }
     }
 
     private static func mapSearchDoc(_ doc: OpenLibrarySearchDocument) -> Book {
