@@ -41,6 +41,16 @@ extension LinearGradient {
     )
 }
 
+/// Page margins shared by every screen: iPhone-tight in compact width, roomier on a full iPad.
+enum BookflowLayout {
+    static func pageMargin(_ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        sizeClass == .regular ? 32 : 14
+    }
+
+    /// Longest comfortable column for detail text on a wide screen.
+    static let readableWidth: CGFloat = 680
+}
+
 extension View {
     func bookflowPageBackground() -> some View {
         background(LinearGradient.bookflowPage.ignoresSafeArea())

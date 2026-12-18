@@ -17,6 +17,7 @@ struct BookDetailView: View {
     @State private var retryCount = 0
     @State private var loadedAttempt: Int?
     @FocusState private var isEditingProgress: Bool
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(environment: AppEnvironment, bookID: String, recommendationReason: String?, initialBook: Book? = nil) {
         self.environment = environment
@@ -27,6 +28,11 @@ struct BookDetailView: View {
 
     private var savedItem: LibraryItem? { environment.library.item(id: bookID) }
     private var isSaved: Bool { savedItem != nil }
+    /// Like the shelf button, Update Progress only lights up when there is something new to save.
+    private var progressIsUnchanged: Bool {
+        guard let saved = savedItem?.progress, let value = Int(progressValue) else { return false }
+        return saved.progressUnit == progressUnit && saved.progressValue == value
+    }
 
     var body: some View {
         ScrollView {
@@ -93,7 +99,7 @@ struct BookDetailView: View {
                                 Task { await updateProgress(book) }
                             }
                             .buttonStyle(.bordered)
-                            .disabled(!isSaved || isSaving || Int(progressValue) == nil)
+                            .disabled(!isSaved || isSaving || Int(progressValue) == nil || progressIsUnchanged)
                         }
 
                         if !isSaved {
@@ -119,7 +125,9 @@ struct BookDetailView: View {
                         }
                     }
                 }
-                .padding(14)
+                .padding(BookflowLayout.pageMargin(horizontalSizeClass))
+                .frame(maxWidth: BookflowLayout.readableWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
             } else if loadError == nil {
                 ProgressView("Loading book...")
                     .padding(.top, 56)
@@ -134,6 +142,7 @@ struct BookDetailView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .bookflowPageBackground()
         .toolbar {
             // The number pad has no return key. A keyboard toolbar would cover the progress row,
             // so the way to close it lives in the navigation bar.

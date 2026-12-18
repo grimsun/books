@@ -37,12 +37,10 @@ struct PopularGridView: View {
     let environment: AppEnvironment
     let tiles: [PopularBookTile]
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 4),
-        GridItem(.flexible(), spacing: 4),
-        GridItem(.flexible(), spacing: 4),
-        GridItem(.flexible(), spacing: 4)
-    ]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    /// Four across on iPhone; as many as fit at a similar size on iPad.
+    private let columns = [GridItem(.adaptive(minimum: 80, maximum: 160), spacing: 4)]
 
     var body: some View {
         ScrollView {
@@ -57,7 +55,7 @@ struct PopularGridView: View {
                     .accessibilityLabel(MockSeedData.booksByID[tile.bookID]?.title ?? "Book")
                 }
             }
-            .padding(14)
+            .padding(BookflowLayout.pageMargin(horizontalSizeClass))
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Popular")

@@ -6,6 +6,7 @@ struct SearchView: View {
     @State private var query = ""
     @State private var search = BookSearchModel()
     @State private var retryCount = 0
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         List {
@@ -44,7 +45,7 @@ struct SearchView: View {
                     }
                 }
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 14, trailing: 14))
+            .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: 14, trailing: margin))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         }
@@ -65,7 +66,8 @@ struct SearchView: View {
         }
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Title, author, genre")
+        // Always a visible field, on every iPad size as on iPhone, never collapsed into a toolbar button.
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, genre")
         .textInputAutocapitalization(.words)
         .autocorrectionDisabled()
         .scrollDismissesKeyboard(.immediately)
@@ -73,6 +75,10 @@ struct SearchView: View {
             await search.search(query: query, using: environment.booksRepository)
         }
     }
+}
+
+extension SearchView {
+    private var margin: CGFloat { BookflowLayout.pageMargin(horizontalSizeClass) }
 }
 
 private struct SearchRequest: Equatable {

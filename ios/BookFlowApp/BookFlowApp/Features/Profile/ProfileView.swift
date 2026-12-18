@@ -14,7 +14,7 @@ struct ProfileView: View {
                 preferencesCard
                 settingsCard
             }
-            .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 14)
+            .padding(.horizontal, BookflowLayout.pageMargin(horizontalSizeClass))
             .padding(.top, 12)
             .padding(.bottom, 28)
         }
