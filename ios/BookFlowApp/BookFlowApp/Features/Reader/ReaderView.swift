@@ -81,13 +81,14 @@ struct ReaderView: View {
         }
         .onChange(of: settings.epubPreferences) { _, _ in model?.applySettings() }
         .onChange(of: settings.pdfPreferences) { _, _ in model?.applySettings() }
-        .sheet(isPresented: $showContents) {
+        // A sheet takes the keyboard; give it back so arrow keys keep turning pages afterwards.
+        .sheet(isPresented: $showContents, onDismiss: { model?.focusNavigator() }) {
             if let model {
                 ReaderContentsView(model: model)
                     .preferredColorScheme(settings.appearance.colorScheme)
             }
         }
-        .sheet(isPresented: $showSettings) {
+        .sheet(isPresented: $showSettings, onDismiss: { model?.focusNavigator() }) {
             ReaderSettingsView(settings: settings, format: document.format)
                 .preferredColorScheme(settings.appearance.colorScheme)
                 // Half height on iPhone; on iPad a form sheet that fits every option.
@@ -229,6 +230,11 @@ final class ReaderModel {
         } else if let pdf = navigator as? PDFNavigatorViewController {
             pdf.submitPreferences(settings.pdfPreferences)
         }
+    }
+
+    /// Hardware keyboard page turns go to the first responder.
+    func focusNavigator() {
+        navigator.becomeFirstResponder()
     }
 
     /// Writes the position right away, e.g. when the book closes or the app goes to the background.
@@ -465,6 +471,7 @@ private struct ReaderContentsView: View {
 private struct ReaderSettingsView: View {
     @Bindable var settings: ReaderSettings
     let format: ReadableBook.Format
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -500,13 +507,26 @@ private struct ReaderSettingsView: View {
                     }
                 }
 
-                Section("Layout") {
+                Section {
                     Toggle("Scroll instead of turning pages", isOn: $settings.scroll)
                     Toggle("Two pages in landscape", isOn: $settings.twoPagesInLandscape)
+                        // Scrolled EPUB text is one continuous column; PDFs can still scroll two-up.
+                        .disabled(format == .epub && settings.scroll)
+                } header: {
+                    Text("Layout")
+                } footer: {
+                    if format == .epub && settings.scroll {
+                        Text("Two pages apply when turning pages.")
+                    }
                 }
             }
             .navigationTitle("Reading Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }

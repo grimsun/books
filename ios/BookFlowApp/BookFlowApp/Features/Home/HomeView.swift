@@ -20,7 +20,12 @@ struct HomeView: View {
 
                     CurrentlyReadingSection(environment: environment, items: environment.homeFeed.currentlyReading(in: environment.library))
 
-                    RecommendedSection(environment: environment, items: environment.homeFeed.recommendations)
+                    // Never recommend what's already in the library: covers the placeholder picks shown before
+                    // the live ones arrive, and a book saved from this shelf a moment ago.
+                    let recommended = environment.homeFeed.recommendations.filter { environment.library.item(id: $0.book.id) == nil }
+                    if !recommended.isEmpty {
+                        RecommendedSection(environment: environment, items: recommended)
+                    }
 
                     PopularSection(environment: environment, tiles: MockSeedData.popularTiles)
 
@@ -28,7 +33,7 @@ struct HomeView: View {
 
                     ListsSection(environment: environment, curatedLists: MockSeedData.curatedLists)
                 }
-                .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 14)
+                .padding(.horizontal, BookflowLayout.pageMargin(horizontalSizeClass))
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
@@ -131,8 +136,9 @@ private struct WeeklyRhythmStrip: View {
                             .stroke(circleStroke(for: day), lineWidth: day.isToday ? 1.5 : 1)
                     )
 
-                    Text(day.label)
-                        .font(.caption2.weight(.medium))
+                    // The circle already names the weekday; the date tells which week this is.
+                    Text(day.date.formatted(.dateTime.day()))
+                        .font(.caption2.weight(.medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)

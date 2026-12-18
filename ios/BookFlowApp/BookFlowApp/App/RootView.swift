@@ -1,11 +1,14 @@
 import SwiftUI
 
 struct RootView: View {
-    @State private var environment = AppEnvironment.app()
-    @State private var readerLibrary = ReaderLibrary.app()
-    @State private var readerSettings = ReaderSettings()
-    @State private var server = ServerSession.app()
+    let stores: AppStores
+    /// Per window, so each iPad window can have its own book open.
     @State private var reader = ReaderPresenter()
+
+    private var environment: AppEnvironment { stores.environment }
+    private var readerLibrary: ReaderLibrary { stores.readerLibrary }
+    private var readerSettings: ReaderSettings { stores.readerSettings }
+    private var server: ServerSession { stores.server }
 
     var body: some View {
         Group {

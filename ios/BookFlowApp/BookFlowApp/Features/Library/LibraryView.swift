@@ -116,7 +116,7 @@ private struct LibraryGrid: View {
                     }
                 }
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, BookflowLayout.pageMargin(.regular))
             .padding(.vertical, 16)
         }
     }
@@ -144,19 +144,20 @@ private struct LibraryGridTile: View {
             }
             .multilineTextAlignment(.leading)
 
-            if let progress = item.progress,
-               let fraction = progress.fraction(pageCount: item.book.pageCount) {
+            // Same facts as the iPhone card: the shelf always, and progress when there is some.
+            Text(item.shelf.title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.bookflowGreen)
+            if let progress = item.progress {
                 VStack(alignment: .leading, spacing: 4) {
-                    ProgressView(value: fraction)
-                        .tint(Color.bookflowGreen)
+                    if let fraction = progress.fraction(pageCount: item.book.pageCount) {
+                        ProgressView(value: fraction)
+                            .tint(Color.bookflowGreen)
+                    }
                     Text(progress.label)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-            } else {
-                Text(item.shelf.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.bookflowGreen)
             }
         }
         .contentShape(Rectangle())
