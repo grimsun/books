@@ -10,7 +10,7 @@ final class AppEnvironment {
     let profileRepository: any ProfileRepository
     let goalsRepository: any GoalsRepository
     let session: SessionStore
-    let homeFeed = HomeFeedStore()
+    let homeFeed: HomeFeedStore
 
     init(
         authRepository: any AuthRepository,
@@ -19,8 +19,10 @@ final class AppEnvironment {
         recommendationsRepository: any RecommendationsRepository,
         profileRepository: any ProfileRepository,
         goalsRepository: any GoalsRepository,
-        session: SessionStore? = nil
+        session: SessionStore? = nil,
+        homeFeed: HomeFeedStore? = nil
     ) {
+        self.homeFeed = homeFeed ?? HomeFeedStore()
         self.authRepository = authRepository
         self.booksRepository = booksRepository
         library = LibraryStore(repository: libraryRepository)
@@ -45,15 +47,16 @@ final class AppEnvironment {
         #if DEBUG
         if ProcessInfo.processInfo.environment["BOOKFLOW_UI_TESTING"] == "1" { return uiTesting() }
         #endif
-        let storageURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Bookflow/library.json")
-        return local(books: OpenLibraryBooksRepository(), storageURL: storageURL,
-                     seedItems: MockSeedData.libraryItems, defaults: .standard)
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Bookflow")
+        return local(books: OpenLibraryBooksRepository(), storageURL: folder.appendingPathComponent("library.json"),
+                     seedItems: MockSeedData.libraryItems, defaults: .standard,
+                     homeFeed: HomeFeedStore(storageURL: folder.appendingPathComponent("recommendations.json")))
     }
 
     /// Device-backed library, profile and session around the given book source.
     private static func local(books: any BooksRepository, storageURL: URL, seedItems: [LibraryItem],
-                              defaults: UserDefaults) -> AppEnvironment {
+                              defaults: UserDefaults, homeFeed: HomeFeedStore? = nil) -> AppEnvironment {
         let library = LocalLibraryRepository(storageURL: storageURL, seedItems: seedItems)
         let profile = LocalProfileRepository(defaults: defaults)
         let recommendations: any RecommendationsRepository = (books as? any BookDiscovery).map {
@@ -66,7 +69,8 @@ final class AppEnvironment {
             recommendationsRepository: recommendations,
             profileRepository: profile,
             goalsRepository: LocalGoalsRepository(defaults: defaults, library: library),
-            session: SessionStore(defaults: defaults)
+            session: SessionStore(defaults: defaults),
+            homeFeed: homeFeed
         )
     }
 

@@ -143,7 +143,8 @@ struct RecommendationsTests {
         #expect(ids.contains("/works/OL500W"))
         #expect(picks.allSatisfy { $0.score > 0 && $0.score <= 1 })
         // The unrated finished book counts as enjoyed; its author's search fails and is skipped.
-        #expect(discovery.queries == [#"subject:"fantasy""#, "author_key:OL0A", "author:\"Writer\""])
+        // The searches run concurrently, so only which ones ran is fixed, not their order.
+        #expect(Set(discovery.queries) == [#"subject:"fantasy""#, "author_key:OL0A", "author:\"Writer\""])
     }
 
     @Test func failedSeedsAreSkippedUnlessAllFail() async throws {
@@ -176,6 +177,23 @@ struct RecommendationsTests {
         await feed.refreshRecommendations(from: StaticRecommendations(items: fresh))
         #expect(feed.recommendations == fresh)
         #expect(feed.hasLiveRecommendations)
+    }
+
+    @Test func homeFeedKeepsLivePicksForTheNextLaunch() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("BookflowTests-\(UUID().uuidString)/recommendations.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let fresh = [RecommendationItem(book: TestBooks.make("/works/OL8W", title: "Eight"), reason: "Highly rated", score: 0.7)]
+        let feed = HomeFeedStore(storageURL: url)
+        #expect(!feed.hasLiveRecommendations)
+        await feed.refreshRecommendations(from: StaticRecommendations(items: fresh))
+
+        // The file is written in the background.
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: url.path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let relaunched = HomeFeedStore(storageURL: url)
+        #expect(relaunched.recommendations == fresh)
+        #expect(relaunched.hasLiveRecommendations)
     }
 }
 

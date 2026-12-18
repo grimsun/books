@@ -14,8 +14,9 @@ final class ServerSession {
     private(set) var loadError: String?
     /// Server IDs being downloaded.
     private(set) var downloading: Set<String> = []
-    /// Bumped when a download finishes or is removed, so views recheck what's on disk.
-    private(set) var downloadsVersion = 0
+    /// File names in the downloads folder. Listed once and kept up to date, so a grid of tiles
+    /// doesn't ask the file system about every book each time it draws.
+    private(set) var downloadedFiles: Set<String> = []
 
     @ObservationIgnored private let sessionStore: any BooksServerSessionStore
     @ObservationIgnored private let filesFolder: URL
@@ -30,6 +31,7 @@ final class ServerSession {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? folder.setResourceValues(values)
+        downloadedFiles = Set((try? FileManager.default.contentsOfDirectory(atPath: filesFolder.path)) ?? [])
         if let session = sessionStore.load() {
             client = makeClient(baseURL: session.baseURL)
             username = session.username
@@ -126,13 +128,13 @@ final class ServerSession {
     }
 
     func isDownloaded(_ remote: RemoteBook) -> Bool {
-        _ = downloadsVersion
-        return FileManager.default.fileExists(atPath: localFile(for: remote).path)
+        downloadedFiles.contains(localFile(for: remote).lastPathComponent)
     }
 
     func removeDownload(_ remote: RemoteBook) {
-        try? FileManager.default.removeItem(at: localFile(for: remote))
-        downloadsVersion += 1
+        let file = localFile(for: remote)
+        try? FileManager.default.removeItem(at: file)
+        downloadedFiles.remove(file.lastPathComponent)
     }
 
     /// Downloads the book if needed, picks the newer of the local and server positions, and returns
@@ -146,7 +148,7 @@ final class ServerSession {
             downloading.insert(serverID)
             defer { downloading.remove(serverID) }
             try await client.download(file, to: destination)
-            downloadsVersion += 1
+            downloadedFiles.insert(destination.lastPathComponent)
         }
 
         let local = localPosition(serverID: serverID)

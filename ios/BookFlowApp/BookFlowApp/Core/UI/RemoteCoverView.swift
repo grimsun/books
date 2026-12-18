@@ -65,6 +65,18 @@ extension RemoteCoverView {
     }
 }
 
+extension View {
+    /// The drop shadow of a cover tile in a grid. It shadows a plain rounded rectangle behind the cover:
+    /// a shadow on the clipped image itself makes every tile render offscreen while scrolling.
+    func coverTileShadow(cornerRadius: CGFloat = 10) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .fill(Color(uiColor: .systemBackground))
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+        }
+    }
+}
+
 private struct CoverRequest: Equatable {
     let url: URL?
     let pixels: Int

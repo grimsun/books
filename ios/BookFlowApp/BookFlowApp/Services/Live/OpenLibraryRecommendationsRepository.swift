@@ -62,16 +62,34 @@ final class OpenLibraryRecommendationsRepository: RecommendationsRepository {
         let items = try await library.fetchLibrary(shelf: nil)
         let sources = Self.sources(preferences: preferences, library: items)
 
+        // All searches at once; the discovery source spaces the requests themselves. Results are merged in
+        // seed order, so the ranking doesn't depend on which response arrives first.
+        let results = await withTaskGroup(of: (Int, Result<[Book], Error>).self) { group in
+            for (sourceIndex, source) in sources.enumerated() {
+                group.addTask { @MainActor [self] in
+                    do {
+                        return (sourceIndex, .success(try await discovery.discover(source.query, limit: perSourceLimit)))
+                    } catch {
+                        return (sourceIndex, .failure(error))
+                    }
+                }
+            }
+            var results = [Result<[Book], Error>?](repeating: nil, count: sources.count)
+            for await (sourceIndex, result) in group { results[sourceIndex] = result }
+            return results.compactMap { $0 }
+        }
+        try Task.checkCancellation()
+
         var candidates: [String: Candidate] = [:]
         var lastError: Error?
         var succeeded = false
-        for (sourceIndex, source) in sources.enumerated() {
+        for (sourceIndex, (source, result)) in zip(sources, results).enumerated() {
             let books: [Book]
-            do {
-                books = try await discovery.discover(source.query, limit: perSourceLimit)
+            switch result {
+            case .success(let found):
+                books = found
                 succeeded = true
-            } catch {
-                try Task.checkCancellation()
+            case .failure(let error):
                 lastError = error
                 continue
             }
