@@ -14,6 +14,8 @@
 
 /* Begin PBXFileReference section */
 		B00CF1000000000000000001 /* BookFlowAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = BookFlowAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CF10CA100000000000000001 /* Books.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Books.xcconfig; sourceTree = "<group>"; };
+		CF10CA100000000000000002 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		F57704732F5E757F008DE910 /* BookFlowApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BookFlowApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -44,10 +46,21 @@
 		F577046A2F5E757F008DE910 = {
 			isa = PBXGroup;
 			children = (
+				CF10CA100000000000000003 /* Config */,
 				F57704752F5E757F008DE910 /* BookFlowApp */,
 				B00CF1000000000000000002 /* BookFlowAppUITests */,
 				F57704742F5E757F008DE910 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CF10CA100000000000000003 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				CF10CA100000000000000001 /* Books.xcconfig */,
+				CF10CA100000000000000002 /* Local.xcconfig.example */,
+			);
+			name = Config;
+			path = ../Config;
 			sourceTree = "<group>";
 		};
 		F57704742F5E757F008DE910 /* Products */ = {
@@ -320,6 +333,7 @@
 		};
 		F577047F2F5E7580008DE910 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = CF10CA100000000000000001 /* Books.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -352,6 +366,7 @@
 		};
 		F57704802F5E7580008DE910 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = CF10CA100000000000000001 /* Books.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

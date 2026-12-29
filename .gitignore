@@ -6,3 +6,4 @@ xcuserdata/
 .swiftpm/
 DerivedData/
 deploy/local.env
+ios/Config/Local.xcconfig

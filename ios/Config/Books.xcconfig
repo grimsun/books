@@ -1,0 +1,8 @@
+// Default ATS exception domain for the iOS app.
+// A gitignored Local.xcconfig can override BOOKS_LOCAL_DOMAIN for a private LAN name.
+BOOKS_LOCAL_DOMAIN = books.local
+#include? "Local.xcconfig"
+
+// Xcode expands build settings only in Info.plist values. Preprocessing also replaces the domain key.
+INFOPLIST_PREPROCESS = YES
+INFOPLIST_PREPROCESSOR_DEFINITIONS = BOOKS_LOCAL_DOMAIN=$(BOOKS_LOCAL_DOMAIN)

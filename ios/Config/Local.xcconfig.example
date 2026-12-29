@@ -1,0 +1,3 @@
+// Copy this file to Local.xcconfig (gitignored) and set your LAN server domain.
+// NSIncludesSubdomains is enabled, so books.local also covers library.books.local.
+BOOKS_LOCAL_DOMAIN = books.local

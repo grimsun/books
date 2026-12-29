@@ -35,3 +35,10 @@ xcodebuild -project ios/BookFlowApp/BookFlowApp.xcodeproj \
 
 UI tests use separate local storage and deterministic book fixtures. They cover
 onboarding, search, saving a book, updating progress, settings, and app relaunch.
+
+## LAN server name
+
+The app allows plain HTTP to `books.local` and its subdomains. To use another LAN
+name, copy `ios/Config/Local.xcconfig.example` to `ios/Config/Local.xcconfig` and
+set `BOOKS_LOCAL_DOMAIN` to your domain. Rebuild the app. `Local.xcconfig` is
+gitignored.
