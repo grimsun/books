@@ -1,10 +1,10 @@
 # Deployed on the Docker host as /srv/books-server/compose.yml (source: ~/Dev/books/server). Library mounted read-only.
-#   Rebuild after pulling: docker compose build && docker compose up -d
+#   Deploy from the repo root with ./deploy/deploy.sh
 #   Users: docker compose exec books books-server add-user NAME [--admin]   (password on stdin)
 services:
   books:
     build:
-      context: $HOME/Dev/books/server
+      context: ${BOOKS_SRC:-${HOME}/Dev/books}/server
       dockerfile: Dockerfile
     image: books-server:local
     container_name: books-server

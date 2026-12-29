@@ -26,7 +26,7 @@ scripts/server-swift.sh build -c release
 ## Run
 
 ```sh
-BOOKS_DATA=./data BOOKS_LIBRARIES="Books=${BOOKS_LIBRARY_DIR:-./library}" books-server add-user you --admin
+BOOKS_DATA=./data BOOKS_LIBRARIES="Books=${BOOKS_LIBRARY_DIR:-./library}" books-server add-user NAME --admin
 BOOKS_DATA=./data BOOKS_LIBRARIES="Books=${BOOKS_LIBRARY_DIR:-./library}" books-server        # port 7080
 ```
 
@@ -41,6 +41,32 @@ BOOKS_DATA=./data BOOKS_LIBRARIES="Books=${BOOKS_LIBRARY_DIR:-./library}" books-
 `books-server scan` scans once and prints what changed.
 
 The server implements a Komga-shaped REST API, OPDS 1.2 and 2.0 catalogs, and the KOReader sync protocol.
+
+## Deploy
+
+From the repository root, push the commit to an origin branch before deploying.
+The host needs Git access to the repository and Docker with Compose.
+
+Set `DEPLOY_HOST` (an SSH host) and `DEPLOY_HEALTH_URL` in the environment, or copy
+[`deploy/local.env.example`](../deploy/local.env.example) to `deploy/local.env` (gitignored)
+and fill it in. Environment variables override the file.
+
+```sh
+./deploy/deploy.sh --dry-run           # local preview, no SSH
+./deploy/deploy.sh                     # build and deploy HEAD on DEPLOY_HOST
+./deploy/deploy.sh rollback --dry-run  # check history and image over SSH
+./deploy/deploy.sh rollback            # switch to the previous distinct image
+```
+
+The script builds from `$HOME/Dev/books/server` on the host and pins the image in
+`/srv/books-server/compose.override.yml`. Rollback switches images only.
+Each successful Compose start records the SHA in `.deploy-history` before the caller
+checks `DEPLOY_HEALTH_URL`. A failed health check leaves the selected image in place.
+
+`DEPLOY_URL` is optional and only shown in the summary. Override the other defaults with
+`DEPLOY_STACK_DIR`, `DEPLOY_SERVICE`, `DEPLOY_IMAGE`, and `DEPLOY_SRC_DIR` (absolute path
+of the clone on the host). Set `DEPLOY_KEEP_IMAGES` to change how many recent SHA tags to
+keep (default 3). The current and previous distinct tags are always protected.
 
 ## Design notes
 

@@ -5,3 +5,4 @@ xcuserdata/
 .build/
 .swiftpm/
 DerivedData/
+deploy/local.env
